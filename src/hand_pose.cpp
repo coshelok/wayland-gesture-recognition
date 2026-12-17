@@ -30,7 +30,12 @@ std::optional<HandPose> HandPoseEstimator::estimate(const cv::Mat& frame, const 
     if (cv::norm(direction) < 1.0) return std::nullopt;
     const auto center = (palm.landmarks[0] + palm.landmarks[2]) * 0.5f;
     const double angle = 90.0 + std::atan2(direction.y, direction.x) * 180.0 / CV_PI;
-    auto affine = cv::getRotationMatrix2D(center, angle, 1.0);
+    const double radians = angle * CV_PI / 180.0;
+    const double a = std::cos(radians);
+    const double b = std::sin(radians);
+    cv::Mat affine = (cv::Mat_<double>(2, 3) <<
+        a, b, (1.0 - a) * center.x - b * center.y,
+        -b, a, b * center.x + (1.0 - a) * center.y);
 
     float xmin = std::numeric_limits<float>::max(), ymin = xmin;
     float xmax = -xmin, ymax = -xmin;
@@ -67,8 +72,16 @@ std::optional<HandPose> HandPoseEstimator::estimate(const cv::Mat& frame, const 
     const float confidence = outputs[1].ptr<float>()[0];
     if (!std::isfinite(confidence) || confidence < confidence_threshold) return std::nullopt;
 
-    cv::Mat inverse;
-    cv::invertAffineTransform(affine, inverse);
+    const double m00 = affine.at<double>(0,0), m01 = affine.at<double>(0,1);
+    const double m10 = affine.at<double>(1,0), m11 = affine.at<double>(1,1);
+    const double tx = affine.at<double>(0,2), ty = affine.at<double>(1,2);
+    const double det = m00*m11 - m01*m10;
+    if (!std::isfinite(det) || std::abs(det) < 1e-12) return std::nullopt;
+    const double i00 = m11/det, i01 = -m01/det;
+    const double i10 = -m10/det, i11 = m00/det;
+    const cv::Mat inverse = (cv::Mat_<double>(2,3) <<
+        i00, i01, -(i00*tx + i01*ty),
+        i10, i11, -(i10*tx + i11*ty));
     const cv::Mat values = outputs[0].clone();
     const float* raw = values.ptr<float>();
     HandPose hand{};
