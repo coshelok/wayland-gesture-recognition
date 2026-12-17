@@ -16,7 +16,11 @@ All milestones are proposed, not released.
 - Replace the OpenCV DNN pipeline with MediaPipe video tracking (implementation; validation pending).
 - Benchmark against v0.0.3.
 
-## v0.0.5 — Motion filtering and adaptive rate
+## v0.0.5 — Minimal dependencies and camera pipeline
+- Replace OpenCV with SDL3; request 30 FPS and benchmark actual throughput.
+- Keep preview optional and remove diagnostic overlays.
+
+## v0.0.6 — Motion filtering and adaptive rate
 - Add application-level smoothing and adaptive processing after profiling.
 
 ## v0.1 — Vision prototype

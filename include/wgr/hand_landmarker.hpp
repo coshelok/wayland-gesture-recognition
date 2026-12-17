@@ -1,6 +1,5 @@
 #pragma once
-
-#include <opencv2/core.hpp>
+#include <wgr/frame.hpp>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -9,9 +8,9 @@
 
 namespace wgr {
 struct Hand {
-    // Image-normalized coordinates, with relative depth in z.
-    std::array<cv::Point3f, 21> landmarks{};
-    std::array<cv::Point3f, 21> world_landmarks{};
+    // Normalized image coordinates; world coordinates are in meters.
+    std::array<Point3, 21> landmarks{};
+    std::array<Point3, 21> world_landmarks{};
     bool has_world_landmarks = false;
     std::string handedness;
     float handedness_score = 0.0f;
@@ -23,10 +22,8 @@ public:
     ~HandLandmarker();
     HandLandmarker(const HandLandmarker&) = delete;
     HandLandmarker& operator=(const HandLandmarker&) = delete;
-
-    // Input is BGR. Timestamps must be strictly increasing in milliseconds.
-    std::vector<Hand> detect(const cv::Mat& frame, std::int64_t timestamp_ms);
-
+    // RGB24 input. Timestamps must be strictly increasing in milliseconds.
+    std::vector<Hand> detect(const RgbFrame& frame, std::int64_t timestamp_ms);
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

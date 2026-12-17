@@ -1,38 +1,86 @@
 #include <wgr/camera.hpp>
-
-#include <stdexcept>
 #include <iostream>
+#include <memory>
+#include <stdexcept>
 #include <string>
 
 namespace wgr {
+namespace {
+using CameraList = std::unique_ptr<SDL_CameraID, decltype(&SDL_free)>;
 
-Camera::Camera(const CameraConfig& config)
-    {
-    if (!capture_.open(config.index, cv::CAP_V4L2)) {
-        capture_.release();
-        capture_.open(config.index, cv::CAP_ANY);
-    }
-    if (!capture_.isOpened()) {
-        throw std::runtime_error("Cannot open camera " + std::to_string(config.index) +
-                                 ". Check /dev/video* and device permissions.");
-    }
-
-    // Camera drivers may negotiate different values.
-    std::cerr << "Camera backend: " << capture_.getBackendName() << '\n';
-    if (!capture_.set(cv::CAP_PROP_FRAME_WIDTH, config.width))
-        std::cerr << "Warning: requested width not accepted\n";
-    if (!capture_.set(cv::CAP_PROP_FRAME_HEIGHT, config.height))
-        std::cerr << "Warning: requested height not accepted\n";
-    if (!capture_.set(cv::CAP_PROP_FPS, config.fps))
-        std::cerr << "Warning: requested FPS not accepted\n";
+CameraList devices(int& count) {
+    CameraList list(SDL_GetCameras(&count), &SDL_free);
+    if (!list) throw std::runtime_error(std::string("List cameras: ") + SDL_GetError());
+    return list;
+}
 }
 
-bool Camera::read(cv::Mat& frame) {
-    return capture_.read(frame) && !frame.empty();
+void Camera::list_devices() {
+    int count = 0;
+    const auto list = devices(count);
+    for (int i = 0; i < count; ++i) {
+        const char* name = SDL_GetCameraName(list.get()[i]);
+        std::cout << i << ": " << (name ? name : "Unknown camera") << '\n';
+    }
+    if (count == 0) std::cout << "No cameras found\n";
 }
 
-double Camera::width() const { return capture_.get(cv::CAP_PROP_FRAME_WIDTH); }
-double Camera::height() const { return capture_.get(cv::CAP_PROP_FRAME_HEIGHT); }
-double Camera::fps() const { return capture_.get(cv::CAP_PROP_FPS); }
+Camera::Camera(const CameraConfig& config) {
+    int count = 0;
+    const auto list = devices(count);
+    if (config.index < 0 || config.index >= count)
+        throw std::runtime_error("Camera index unavailable. Run wgr --list-cameras.");
+    id_ = list.get()[config.index];
+    SDL_CameraSpec desired{};
+    desired.format = SDL_PIXELFORMAT_RGB24;
+    desired.colorspace = SDL_COLORSPACE_SRGB;
+    desired.width = config.width;
+    desired.height = config.height;
+    desired.framerate_numerator = config.fps;
+    desired.framerate_denominator = 1;
+    camera_ = SDL_OpenCamera(id_, &desired);
+    if (!camera_)
+        throw std::runtime_error(std::string("Open camera: ") + SDL_GetError());
+}
 
-} // namespace wgr
+void Camera::release_frame() {
+    if (frame_) {
+        SDL_ReleaseCameraFrame(camera_, frame_);
+        frame_ = nullptr;
+    }
+}
+
+Camera::~Camera() {
+    release_frame();
+    if (camera_) SDL_CloseCamera(camera_);
+}
+
+bool Camera::read() {
+    release_frame();
+    frame_ = SDL_AcquireCameraFrame(camera_, nullptr);
+    if (!frame_) return false;
+    // SDL owns the queue. Keep only the newest available frame; bound the drain.
+    for (int i = 0; i < 8; ++i) {
+        SDL_Surface* newer = SDL_AcquireCameraFrame(camera_, nullptr);
+        if (!newer) break;
+        release_frame();
+        frame_ = newer;
+    }
+    if (frame_->format != SDL_PIXELFORMAT_RGB24)
+        throw std::runtime_error("Camera did not provide the requested RGB24 format");
+    return true;
+}
+
+RgbFrame Camera::frame() const {
+    if (!frame_) return {};
+    return {static_cast<const std::uint8_t*>(frame_->pixels),
+            frame_->w, frame_->h, frame_->pitch};
+}
+
+SDL_CameraPermissionState Camera::permission() const {
+    return SDL_GetCameraPermissionState(camera_);
+}
+bool Camera::format(SDL_CameraSpec& spec) const {
+    return SDL_GetCameraFormat(camera_, &spec);
+}
+}

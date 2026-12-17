@@ -1,10 +1,8 @@
 #include <wgr/camera.hpp>
 #include <wgr/hand_landmarker.hpp>
-#include <opencv2/imgproc.hpp>
 #if WGR_PREVIEW
-#include <opencv2/highgui.hpp>
+#include <wgr/preview.hpp>
 #endif
-
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -12,12 +10,26 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
-#include <sstream>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 namespace {
+using Clock = std::chrono::steady_clock;
+
+struct SdlSession {
+    explicit SdlSession(bool preview) {
+        const auto flags = SDL_INIT_CAMERA | SDL_INIT_EVENTS | (preview ? SDL_INIT_VIDEO : 0u);
+        if (!SDL_Init(flags)) {
+            const std::string error = SDL_GetError();
+            SDL_Quit();
+            throw std::runtime_error("SDL initialization: " + error);
+        }
+    }
+    ~SdlSession() { SDL_Quit(); }
+};
+
 int parse_int(std::string_view value, int minimum, int maximum) {
     int number{};
     const auto [end, error] = std::from_chars(value.data(), value.data()+value.size(), number);
@@ -28,39 +40,19 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 }
 
 void usage() {
-    std::cout << "WGR 0.0.4 (MediaPipe)\n"
+    std::cout << "WGR 0.0.5 (SDL3 + MediaPipe)\n"
               << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N]\n"
               << "           [--hands 1|2] [--model PATH] [--headless] [--frames N]\n"
-              << "           [--no-mirror] [--camera-only] [--self-test]\n";
+              << "           [--no-mirror] [--camera-only] [--stats]\n"
+              << "           [--list-cameras] [--self-test]\n";
 }
-
-#if WGR_PREVIEW
-void draw_hand(cv::Mat& frame, const wgr::Hand& hand, bool mirror) {
-    constexpr int edges[][2] = {
-        {0,1},{1,2},{2,3},{3,4},{0,5},{5,6},{6,7},{7,8},
-        {5,9},{9,10},{10,11},{11,12},{9,13},{13,14},{14,15},{15,16},
-        {13,17},{17,18},{18,19},{19,20},{0,17}
-    };
-    const auto point = [&](int i) {
-        const auto& p = hand.landmarks[i];
-        const float x = mirror ? 1.0f - p.x : p.x;
-        return cv::Point(cvRound(x * (frame.cols-1)), cvRound(p.y * (frame.rows-1)));
-    };
-    for (const auto& edge : edges)
-        cv::line(frame, point(edge[0]), point(edge[1]), {0,220,0}, 2, cv::LINE_AA);
-    for (int i=0; i<21; ++i)
-        cv::circle(frame, point(i), 3, {0,255,255}, -1, cv::LINE_AA);
-    if (!hand.handedness.empty())
-        cv::putText(frame, hand.handedness, point(0), cv::FONT_HERSHEY_SIMPLEX,
-                    0.5, {0,220,0}, 1);
-}
-#endif
 }
 
 int main(int argc, char** argv) {
     try {
         wgr::CameraConfig config;
-        bool mirror = true, headless = !WGR_PREVIEW, camera_only = false, self_test = false;
+        bool mirror = true, headless = !WGR_PREVIEW, camera_only = false;
+        bool self_test = false, stats = false, list = false;
         int frame_limit = 0, max_hands = 1;
         std::string model = WGR_DEFAULT_MODEL;
         for (int i=1; i<argc; ++i) {
@@ -70,6 +62,8 @@ int main(int argc, char** argv) {
             if (option == "--headless") { headless = true; continue; }
             if (option == "--camera-only") { camera_only = true; continue; }
             if (option == "--self-test") { self_test = true; continue; }
+            if (option == "--stats") { stats = true; continue; }
+            if (option == "--list-cameras") { list = true; continue; }
             if (option == "--model" || option == "--hand-model") {
                 if (++i >= argc) throw std::invalid_argument("Missing model path");
                 model = argv[i]; continue;
@@ -86,6 +80,12 @@ int main(int argc, char** argv) {
             if (++i >= argc) throw std::invalid_argument("Missing value for " + std::string(option));
             *target = parse_int(argv[i], minimum, maximum);
         }
+
+        if (list) {
+            SdlSession session(false);
+            wgr::Camera::list_devices();
+            return 0;
+        }
         if (camera_only && self_test) throw std::invalid_argument("Conflicting modes");
         std::unique_ptr<wgr::HandLandmarker> detector;
         if (!camera_only) {
@@ -94,81 +94,90 @@ int main(int argc, char** argv) {
             detector = std::make_unique<wgr::HandLandmarker>(model, max_hands);
         }
         if (self_test) {
-            cv::Mat blank(240,320,CV_8UC3,cv::Scalar(0,0,0));
-            const auto a = detector->detect(blank,0);
-            const auto b = detector->detect(blank,33);
-            if (!a.empty() || !b.empty()) throw std::runtime_error("Unexpected hand in blank frame");
-            std::cout << "MediaPipe smoke test passed (two blank frames)\n";
+            // Exercise the packed and padded RGB paths without a camera or GUI.
+            std::vector<std::uint8_t> blank(320*240*3, 0);
+            std::vector<std::uint8_t> padded(964*240, 0);
+            if (!detector->detect({blank.data(),320,240,960},0).empty() ||
+                !detector->detect({padded.data(),320,240,964},33).empty())
+                throw std::runtime_error("Unexpected hand in blank frame");
+            std::cout << "MediaPipe RGB smoke test passed\n";
             return 0;
         }
 
+        SdlSession session(!headless);
         wgr::Camera camera(config);
-        std::cout << "Camera reports " << camera.width() << 'x' << camera.height()
-                  << " @ " << camera.fps() << " FPS\n";
+        std::cout << "Requested camera: " << config.width << 'x' << config.height
+                  << " @ " << config.fps << " FPS\n";
 #if WGR_PREVIEW
-        constexpr auto title = "WGR - MediaPipe";
-        if (!headless) cv::namedWindow(title, cv::WINDOW_AUTOSIZE);
-        bool check_visibility = true;
+        std::unique_ptr<wgr::Preview> preview;
 #endif
-        using Clock = std::chrono::steady_clock;
         const auto start = Clock::now();
-        auto interval = start;
+        auto interval = start, last_frame = start;
         std::int64_t last_timestamp = -1;
         int frames = 0, total = 0;
-        double fps = 0.0, sum_ms = 0.0, mean_ms = 0.0;
-        cv::Mat frame;
-        while (camera.read(frame)) {
+        double sum_ms = 0.0;
+        bool reported_format = false;
+
+        for (;;) {
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) {
+                if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
+                    (event.type == SDL_EVENT_KEY_DOWN &&
+                     (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_Q)))
+                    return 0;
+                if (event.type == SDL_EVENT_CAMERA_DEVICE_REMOVED && event.cdevice.which == camera.id())
+                    throw std::runtime_error("Camera disconnected");
+            }
+            if (camera.permission() == SDL_CAMERA_PERMISSION_STATE_DENIED)
+                throw std::runtime_error("Camera access denied");
+            if (!camera.read()) {
+                if (Clock::now()-last_frame > std::chrono::seconds(10))
+                    throw std::runtime_error("No camera frames for 10 seconds. Check permissions/device.");
+                SDL_Delay(3);
+                continue;
+            }
             const auto before = Clock::now();
+            last_frame = before;
+            const auto frame = camera.frame();
+            if (!reported_format) {
+                SDL_CameraSpec spec{};
+                if (camera.format(spec)) {
+                    std::cout << "Camera output: " << spec.width << 'x' << spec.height;
+                    if (spec.framerate_denominator > 0)
+                        std::cout << " @ " << double(spec.framerate_numerator)/spec.framerate_denominator << " FPS";
+                    std::cout << " (negotiated)\n";
+                }
+                reported_format = true;
+            }
             const auto timestamp = std::max(last_timestamp + 1,
                 static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(before-start).count()));
             last_timestamp = timestamp;
             const auto hands = detector ? detector->detect(frame, timestamp) : std::vector<wgr::Hand>{};
             sum_ms += std::chrono::duration<double,std::milli>(Clock::now()-before).count();
-            ++frames; ++total;
-            const auto now = Clock::now();
-            const double elapsed = std::chrono::duration<double>(now-interval).count();
-            if (elapsed >= 1.0) {
-                fps = frames / elapsed;
-                mean_ms = sum_ms / frames;
-                if (headless) std::cout << "Frames: " << total << " | Hands: " << hands.size()
-                    << " | FPS: " << fps << " | mean detection: " << mean_ms << " ms\n";
-                frames = 0; sum_ms = 0; interval = now;
-            }
-            if (frame_limit > 0 && total >= frame_limit) {
-                std::cout << "Processed " << total << " frames\n";
-                break;
-            }
+
 #if WGR_PREVIEW
             if (!headless) {
-                if (mirror) cv::flip(frame, frame, 1);
-                for (const auto& hand : hands) draw_hand(frame, hand, mirror);
-                std::ostringstream label;
-                label << std::fixed << std::setprecision(1) << fps << " FPS | Hands: "
-                      << hands.size() << " | " << mean_ms << " ms";
-                cv::putText(frame, label.str(), {12,28}, cv::FONT_HERSHEY_SIMPLEX, 0.65,
-                            {0,255,0}, 2, cv::LINE_AA);
-                cv::imshow(title, frame);
-                const int key = cv::waitKey(1);
-                if (key == 27 || key == 'q' || key == 'Q') break;
-                if (check_visibility) {
-                    try {
-                        const double visible = cv::getWindowProperty(title, cv::WND_PROP_VISIBLE);
-                        if (visible < 0.0) check_visibility = false;
-                        else if (visible == 0.0) break;
-                    } catch (const cv::Exception&) { check_visibility = false; }
-                }
+                if (!preview) preview = std::make_unique<wgr::Preview>(frame.width, frame.height);
+                preview->draw(frame, hands, mirror);
             }
 #endif
-            continue;
+            ++frames; ++total;
+            const auto now = Clock::now();
+            const auto elapsed = std::chrono::duration<double>(now-interval).count();
+            if (elapsed >= 1.0) {
+                if (stats) std::cout << std::fixed << std::setprecision(1)
+                    << "FPS: " << frames/elapsed << " | Hands: " << hands.size()
+                    << " | Mean detection: " << sum_ms/frames << " ms\n";
+                interval = now;
+                frames = 0; sum_ms = 0;
+            }
+            if (frame_limit > 0 && total >= frame_limit) {
+                const double seconds = std::chrono::duration<double>(now-start).count();
+                std::cout << "Processed " << total << " frames | Average FPS: "
+                          << std::fixed << std::setprecision(1) << total/seconds << '\n';
+                return 0;
+            }
         }
-#if WGR_PREVIEW
-        if (!headless) cv::destroyAllWindows();
-#endif
-        if (frame.empty() || total == 0) {
-            std::cerr << "Camera stopped delivering frames\n";
-            return 1;
-        }
-        return 0;
     } catch (const std::exception& error) {
         std::cerr << "WGR: " << error.what() << '\n';
         return 1;

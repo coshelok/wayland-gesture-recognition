@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.4 LANGUAGES CXX)
+project(WGR VERSION 0.0.5 LANGUAGES CXX)
 
-option(WGR_PREVIEW "Build the optional OpenCV preview" ON)
+option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
@@ -13,11 +13,7 @@ if(NOT EXISTS "${MEDIAPIPE_HEADER}" OR NOT EXISTS "${MEDIAPIPE_LIBRARY}")
     message(FATAL_ERROR "MediaPipe SDK missing. Run bash scripts/setup_mediapipe.sh first.")
 endif()
 
-set(components core videoio imgproc)
-if(WGR_PREVIEW)
-    list(APPEND components highgui)
-endif()
-find_package(OpenCV REQUIRED COMPONENTS ${components})
+find_package(SDL3 3.2 REQUIRED CONFIG)
 
 add_library(mediapipe_native SHARED IMPORTED)
 set_target_properties(mediapipe_native PROPERTIES
@@ -25,10 +21,13 @@ set_target_properties(mediapipe_native PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${MEDIAPIPE_ROOT}/include")
 
 add_executable(wgr src/main.cpp src/camera.cpp src/hand_landmarker.cpp)
+if(WGR_PREVIEW)
+    target_sources(wgr PRIVATE src/preview.cpp)
+endif()
 target_compile_features(wgr PRIVATE cxx_std_23)
 set_target_properties(wgr PROPERTIES CXX_EXTENSIONS OFF)
-target_include_directories(wgr PRIVATE include ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(wgr PRIVATE mediapipe_native ${OpenCV_LIBS})
+target_include_directories(wgr PRIVATE include)
+target_link_libraries(wgr PRIVATE mediapipe_native SDL3::SDL3)
 target_compile_definitions(wgr PRIVATE
     WGR_PREVIEW=$<BOOL:${WGR_PREVIEW}>
     WGR_DEFAULT_MODEL="${CMAKE_CURRENT_SOURCE_DIR}/models/hand_landmarker.task")

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.5 — Minimal camera pipeline
+
+- Removed direct OpenCV dependency; SDL3 now provides camera capture, RGB conversion and optional preview.
+- Request 30 FPS, discard queued stale frames and use a software renderer for the minimal preview.
+- Moved FPS and inference diagnostics to optional terminal output.
+- Added camera enumeration and a packed/padded RGB smoke test.
+- Build and real-world performance validation pending.
+
 ## 0.0.4 — Native MediaPipe migration
 
 - Replaced both OpenCV DNN ONNX pipelines and custom ROI math with MediaPipe VIDEO mode.

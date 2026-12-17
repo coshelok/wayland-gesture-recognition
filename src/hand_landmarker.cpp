@@ -1,6 +1,7 @@
 #include <wgr/hand_landmarker.hpp>
 #include <mediapipe/tasks/c/vision/hand_landmarker/hand_landmarker.h>
-#include <opencv2/imgproc.hpp>
+#include <cstring>
+#include <utility>
 
 #include <cmath>
 #include <limits>
@@ -28,7 +29,7 @@ struct ResultGuard {
 
 struct HandLandmarker::Impl {
     MpHandLandmarkerPtr handle = nullptr;
-    cv::Mat rgb;
+    std::vector<std::uint8_t> packed;
     ~Impl() {
         if (handle) {
             char* error = nullptr;
@@ -55,19 +56,29 @@ HandLandmarker::HandLandmarker(const std::string& model, int max_hands)
 
 HandLandmarker::~HandLandmarker() = default;
 
-std::vector<Hand> HandLandmarker::detect(const cv::Mat& frame, std::int64_t timestamp_ms) {
-    if (frame.empty() || frame.type() != CV_8UC3)
-        throw std::invalid_argument("Expected non-empty BGR8 image");
-    cv::cvtColor(frame, impl_->rgb, cv::COLOR_BGR2RGB);
-    if (!impl_->rgb.isContinuous()) impl_->rgb = impl_->rgb.clone();
-    const auto bytes = impl_->rgb.total() * impl_->rgb.elemSize();
-    if (bytes > static_cast<std::size_t>(std::numeric_limits<int>::max()))
-        throw std::invalid_argument("Image too large");
+std::vector<Hand> HandLandmarker::detect(const RgbFrame& frame, std::int64_t timestamp_ms) {
+    if (!frame.pixels || frame.width <= 0 || frame.height <= 0 || frame.pitch <= 0)
+        throw std::invalid_argument("Expected non-empty RGB24 image");
+    const auto row_bytes = static_cast<std::size_t>(frame.width) * 3;
+    if (row_bytes > static_cast<std::size_t>(frame.pitch) ||
+        row_bytes > static_cast<std::size_t>(std::numeric_limits<int>::max()) / frame.height)
+        throw std::invalid_argument("Invalid RGB24 dimensions or pitch");
+    const auto bytes = row_bytes * frame.height;
+    const auto* pixels = frame.pixels;
+    // MediaPipe's C API takes tightly packed pixels. Avoid an intermediate
+    // copy unless SDL actually supplied row padding.
+    if (row_bytes != static_cast<std::size_t>(frame.pitch)) {
+        impl_->packed.resize(bytes);
+        for (int y = 0; y < frame.height; ++y)
+            std::memcpy(impl_->packed.data() + y * row_bytes,
+                        pixels + static_cast<std::size_t>(y) * frame.pitch, row_bytes);
+        pixels = impl_->packed.data();
+    }
 
     ImageGuard image;
     char* error = nullptr;
     auto status = MpImageCreateFromUint8Data(kMpImageFormatSrgb,
-        impl_->rgb.cols, impl_->rgb.rows, impl_->rgb.data,
+        frame.width, frame.height, pixels,
         static_cast<int>(bytes), &image.image, &error);
     check(status, error, "Create MediaPipe image");
 
