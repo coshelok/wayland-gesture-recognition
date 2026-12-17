@@ -1,10 +1,16 @@
 # Changelog
 
+## 0.0.3 — Hand pose prototype
+
+- Added oriented hand crop, ONNX hand landmarks, inverse coordinate mapping and skeleton rendering.
+- Added palm-only fallback and clearer missing-model errors.
+- Build and inference verification pending.
+
 ## 0.0.2 — Palm detection prototype
 
 - Added ONNX palm inference, anchor decoding, non-maximum suppression and visualization.
 - Added model download instructions and camera-only mode.
-- Build and inference verification pending.
+- Build and inference confirmed by the project owner.
 
 ## 0.0.1 — Camera prototype
 

@@ -7,10 +7,13 @@ All milestones are proposed, not released.
 - Verify build and webcam operation on target hardware (confirmed by project owner).
 
 ## v0.0.2 — Palm detection
-- Integrate FP32 palm ONNX model and display detections (implementation; validation pending).
+- Integrate FP32 palm ONNX model and display detections (confirmed by project owner).
 
 ## v0.0.3 — Hand landmarks
-- Integrate 21-point hand pose model using palm regions.
+- Integrate 21-point hand pose model using palm regions (implementation; validation pending).
+
+## v0.0.4 — Motion filtering
+- Add temporal association and coordinate smoothing.
 
 ## v0.1 — Vision prototype
 - Capture timestamped camera frames.

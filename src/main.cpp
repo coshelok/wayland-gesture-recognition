@@ -1,5 +1,7 @@
 #include <wgr/camera.hpp>
 #include <wgr/palm_detector.hpp>
+#include <wgr/hand_pose.hpp>
+#include <filesystem>
 #include <memory>
 
 #include <opencv2/highgui.hpp>
@@ -30,8 +32,8 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 }
 
 void usage() {
-    std::cout << "WGR 0.0.2\n"
-              << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N] [--no-mirror] [--headless] [--frames N] [--model PATH] [--camera-only]\n"
+    std::cout << "WGR 0.0.3\n"
+              << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N] [--no-mirror] [--headless] [--frames N] [--model PATH] [--camera-only] [--palm-only] [--hand-model PATH]\n"
               << "Press Q or Escape to exit.\n";
 }
 
@@ -44,6 +46,8 @@ int main(int argc, char** argv) {
         bool headless = false;
         int frame_limit = 0;
         bool camera_only = false;
+        bool palm_only = false;
+        std::string hand_model = "models/handpose_estimation_mediapipe_2023feb.onnx";
         std::string model = "models/palm_detection_mediapipe_2023feb.onnx";
 
         for (int i = 1; i < argc; ++i) {
@@ -59,6 +63,12 @@ int main(int argc, char** argv) {
 
             if (option == "--camera-only") {
                 camera_only = true;
+                continue;
+            }
+            if (option == "--palm-only") { palm_only = true; continue; }
+            if (option == "--hand-model") {
+                if (++i >= argc) throw std::invalid_argument("Missing hand model path");
+                hand_model = argv[i];
                 continue;
             }
             if (option == "--model") {
@@ -98,7 +108,17 @@ int main(int argc, char** argv) {
         }
 
         std::unique_ptr<wgr::PalmDetector> detector;
-        if (!camera_only) detector = std::make_unique<wgr::PalmDetector>(model);
+        std::unique_ptr<wgr::HandPoseEstimator> estimator;
+        if (!camera_only) {
+            if (!std::filesystem::is_regular_file(model))
+                throw std::runtime_error("Missing palm model: " + model + ". See models/README.md");
+            detector = std::make_unique<wgr::PalmDetector>(model);
+            if (!palm_only) {
+                if (!std::filesystem::is_regular_file(hand_model))
+                    throw std::runtime_error("Missing hand model: " + hand_model + ". See models/README.md");
+                estimator = std::make_unique<wgr::HandPoseEstimator>(hand_model);
+            }
+        }
         wgr::Camera camera(config);
         std::cout << "Camera reports " << camera.width() << 'x' << camera.height()
                   << " @ " << camera.fps() << " FPS\n";
@@ -117,9 +137,16 @@ int main(int argc, char** argv) {
 
         bool check_visibility = true;
         while (camera.read(frame)) {
-            if (mirror && !headless) cv::flip(frame, frame, 1);
+            if (mirror) cv::flip(frame, frame, 1);
             const auto inference_start = Clock::now();
             const auto palms = detector ? detector->detect(frame) : std::vector<wgr::Palm>{};
+            std::vector<wgr::HandPose> hands;
+            if (estimator) {
+                for (const auto& palm : palms) {
+                    if (auto hand = estimator->estimate(frame, palm))
+                        hands.push_back(*hand);
+                }
+            }
             const double inference_ms = std::chrono::duration<double, std::milli>(Clock::now() - inference_start).count();
             ++frames;
             ++total_frames;
@@ -132,7 +159,7 @@ int main(int argc, char** argv) {
                 if (headless) {
                     std::cout << "Captured " << total_frames << " frames | "
                               << measured_fps << " FPS | palms: " << palms.size()
-                              << " | detection: " << inference_ms << " ms\n";
+                              << " | hands: " << hands.size() << " | detection: " << inference_ms << " ms\n";
                 }
             }
 
@@ -144,6 +171,7 @@ int main(int argc, char** argv) {
             if (headless) continue;
 
             for (const auto& palm : palms) {
+                if (estimator) break;
                 const cv::Rect2f visible = palm.box & cv::Rect2f(0, 0, frame.cols, frame.rows);
                 if (!visible.empty()) cv::rectangle(frame, cv::Rect(visible), {0, 255, 0}, 2);
                 for (const auto& point : palm.landmarks)
@@ -152,9 +180,10 @@ int main(int argc, char** argv) {
                     cv::Point(cvRound(visible.x), cvRound(visible.y) + 18), cv::FONT_HERSHEY_SIMPLEX, 0.5, {0, 255, 0}, 1);
             }
 
+            for (const auto& hand : hands) wgr::draw_hand(frame, hand);
             std::ostringstream label;
             label << frame.cols << 'x' << frame.rows << " | FPS: "
-                  << std::fixed << std::setprecision(1) << measured_fps << " | Palms: " << palms.size() << " | " << inference_ms << " ms";
+                  << std::fixed << std::setprecision(1) << measured_fps << " | Palms: " << palms.size() << " | Hands: " << hands.size() << " | " << inference_ms << " ms";
             cv::putText(frame, label.str(), {12, 28}, cv::FONT_HERSHEY_SIMPLEX,
                         0.65, {0, 255, 0}, 2, cv::LINE_AA);
             cv::imshow(title, frame);
