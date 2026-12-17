@@ -2,6 +2,10 @@
 
 All milestones are proposed, not released.
 
+## v0.0.1 — Camera preview
+- Implement camera capture, preview and FPS diagnostics.
+- Verify build and webcam operation on target hardware (pending).
+
 ## v0.1 — Vision prototype
 - Capture timestamped camera frames.
 - Integrate palm and hand landmark models; verify model licensing.

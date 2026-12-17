@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.1 — Camera prototype
+
+- Added CMake build configuration and a C++23 camera wrapper.
+- Added local webcam preview with resolution, measured FPS and camera options.
+- Build and hardware validation pending.
+
 ## Unreleased
 
 - Established project vision, proposed architecture and development roadmap.
