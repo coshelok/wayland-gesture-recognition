@@ -8,6 +8,9 @@
 
 ## Unreleased
 
+- Added bounded headless camera diagnostics, backend fallback and clearer capture warnings.
+- Avoid repeated unsupported window visibility queries.
+
 - Established project vision, proposed architecture and development roadmap.
 - Documented planned gestures, requirements and compatibility research.
 - Added contribution and issue templates.

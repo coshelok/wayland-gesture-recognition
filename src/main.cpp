@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 namespace {
 
@@ -28,7 +29,7 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 
 void usage() {
     std::cout << "WGR 0.0.1\n"
-              << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N] [--no-mirror]\n"
+              << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N] [--no-mirror] [--headless] [--frames N]\n"
               << "Press Q or Escape to exit.\n";
 }
 
@@ -38,6 +39,8 @@ int main(int argc, char** argv) {
     try {
         wgr::CameraConfig config;
         bool mirror = true;
+        bool headless = false;
+        int frame_limit = 0;
 
         for (int i = 1; i < argc; ++i) {
             const std::string_view option = argv[i];
@@ -47,6 +50,11 @@ int main(int argc, char** argv) {
             }
             if (option == "--no-mirror") {
                 mirror = false;
+                continue;
+            }
+
+            if (option == "--headless") {
+                headless = true;
                 continue;
             }
 
@@ -61,6 +69,9 @@ int main(int argc, char** argv) {
                 target = &config.width;
             } else if (option == "--height") {
                 target = &config.height;
+            } else if (option == "--frames") {
+                target = &frame_limit;
+                maximum = 1000000;
             } else if (option == "--fps") {
                 target = &config.fps;
                 maximum = 240;
@@ -78,23 +89,39 @@ int main(int argc, char** argv) {
                   << " @ " << camera.fps() << " FPS\n";
 
         constexpr auto title = "WGR - Camera preview";
-        cv::namedWindow(title, cv::WINDOW_AUTOSIZE);
+        if (!headless) {
+            cv::namedWindow(title, cv::WINDOW_AUTOSIZE);
+        }
 
         using Clock = std::chrono::steady_clock;
         auto interval_start = Clock::now();
         int frames = 0;
+        int total_frames = 0;
         double measured_fps = 0.0;
         cv::Mat frame;
 
+        bool check_visibility = true;
         while (camera.read(frame)) {
             ++frames;
+            ++total_frames;
             const auto now = Clock::now();
             const auto elapsed = std::chrono::duration<double>(now - interval_start).count();
             if (elapsed >= 1.0) {
                 measured_fps = frames / elapsed;
                 frames = 0;
                 interval_start = now;
+                if (headless) {
+                    std::cout << "Captured " << total_frames << " frames | "
+                              << measured_fps << " FPS\n";
+                }
             }
+
+            if (frame_limit > 0 && total_frames >= frame_limit) {
+                std::cout << "Successfully captured " << total_frames << " frames\n";
+                if (!headless) cv::destroyAllWindows();
+                return 0;
+            }
+            if (headless) continue;
 
             if (mirror) {
                 cv::flip(frame, frame, 1);
@@ -113,18 +140,20 @@ int main(int argc, char** argv) {
                 return 0;
             }
             // Some HighGUI backends do not support window visibility queries.
-            try {
-                if (cv::getWindowProperty(title, cv::WND_PROP_VISIBLE) == 0.0) {
+            if (check_visibility) try {
+                const double visible = cv::getWindowProperty(title, cv::WND_PROP_VISIBLE);
+                if (visible < 0.0) check_visibility = false;
+                if (visible == 0.0) {
                     cv::destroyAllWindows();
                     return 0;
                 }
             } catch (const cv::Exception&) {
-                // Q and Escape remain available.
+                check_visibility = false; // Q and Escape remain available.
             }
         }
 
         std::cerr << "Camera stopped delivering frames.\n";
-        cv::destroyAllWindows();
+        if (!headless) cv::destroyAllWindows();
         return 1;
     } catch (const std::exception& error) {
         std::cerr << "WGR: " << error.what() << '\n';
