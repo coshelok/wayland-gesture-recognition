@@ -12,12 +12,16 @@ All milestones are proposed, not released.
 ## v0.0.3 — Hand landmarks
 - Integrate 21-point hand pose model using palm regions (implementation; validation pending).
 
-## v0.0.4 — Motion filtering
-- Add temporal association and coordinate smoothing.
+## v0.0.4 — Native MediaPipe
+- Replace the OpenCV DNN pipeline with MediaPipe video tracking (implementation; validation pending).
+- Benchmark against v0.0.3.
+
+## v0.0.5 — Motion filtering and adaptive rate
+- Add application-level smoothing and adaptive processing after profiling.
 
 ## v0.1 — Vision prototype
 - Capture timestamped camera frames.
-- Integrate palm and hand landmark models; verify model licensing.
+- Validate the official MediaPipe hand task and verify model licensing.
 - Visualize landmarks and benchmark inference.
 
 ## v0.2 — Gesture engine

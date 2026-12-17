@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4 — Native MediaPipe migration
+
+- Replaced both OpenCV DNN ONNX pipelines and custom ROI math with MediaPipe VIDEO mode.
+- Added normalized and world landmarks, handedness, one-hand default and optional second hand.
+- Added pinned native SDK bootstrap, optional preview-free build and a model smoke test.
+- Default Release builds; performance and live validation pending.
+
 ## 0.0.3 — Hand pose prototype
 
 - Added oriented hand crop, ONNX hand landmarks, inverse coordinate mapping and skeleton rendering.

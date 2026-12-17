@@ -19,3 +19,7 @@ compile_commands.json
 *.log
 
 /models/*.onnx
+
+/build-*/
+/third_party/mediapipe/
+/models/*.task
