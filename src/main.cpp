@@ -128,7 +128,7 @@ int main(int argc, char** argv) {
                 if (event.type == SDL_EVENT_CAMERA_DEVICE_REMOVED && event.cdevice.which == camera.id())
                     throw std::runtime_error("Camera disconnected");
             }
-            if (camera.permission() == SDL_CAMERA_PERMISSION_STATE_DENIED)
+            if (camera.permission() < 0)
                 throw std::runtime_error("Camera access denied");
             if (!camera.read()) {
                 if (Clock::now()-last_frame > std::chrono::seconds(10))

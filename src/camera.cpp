@@ -77,8 +77,8 @@ RgbFrame Camera::frame() const {
             frame_->w, frame_->h, frame_->pitch};
 }
 
-SDL_CameraPermissionState Camera::permission() const {
-    return SDL_GetCameraPermissionState(camera_);
+int Camera::permission() const {
+    return static_cast<int>(SDL_GetCameraPermissionState(camera_));
 }
 bool Camera::format(SDL_CameraSpec& spec) const {
     return SDL_GetCameraFormat(camera_, &spec);

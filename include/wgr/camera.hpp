@@ -23,7 +23,7 @@ public:
     bool read();
     RgbFrame frame() const;
     SDL_CameraID id() const { return id_; }
-    SDL_CameraPermissionState permission() const;
+    int permission() const;
     bool format(SDL_CameraSpec& spec) const;
     static void list_devices();
 
