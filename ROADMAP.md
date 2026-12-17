@@ -4,7 +4,13 @@ All milestones are proposed, not released.
 
 ## v0.0.1 — Camera preview
 - Implement camera capture, preview and FPS diagnostics.
-- Verify build and webcam operation on target hardware (pending).
+- Verify build and webcam operation on target hardware (confirmed by project owner).
+
+## v0.0.2 — Palm detection
+- Integrate FP32 palm ONNX model and display detections (implementation; validation pending).
+
+## v0.0.3 — Hand landmarks
+- Integrate 21-point hand pose model using palm regions.
 
 ## v0.1 — Vision prototype
 - Capture timestamped camera frames.

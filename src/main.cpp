@@ -1,4 +1,6 @@
 #include <wgr/camera.hpp>
+#include <wgr/palm_detector.hpp>
+#include <memory>
 
 #include <opencv2/highgui.hpp>
 #include <opencv2/imgproc.hpp>
@@ -28,8 +30,8 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 }
 
 void usage() {
-    std::cout << "WGR 0.0.1\n"
-              << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N] [--no-mirror] [--headless] [--frames N]\n"
+    std::cout << "WGR 0.0.2\n"
+              << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N] [--no-mirror] [--headless] [--frames N] [--model PATH] [--camera-only]\n"
               << "Press Q or Escape to exit.\n";
 }
 
@@ -41,6 +43,8 @@ int main(int argc, char** argv) {
         bool mirror = true;
         bool headless = false;
         int frame_limit = 0;
+        bool camera_only = false;
+        std::string model = "models/palm_detection_mediapipe_2023feb.onnx";
 
         for (int i = 1; i < argc; ++i) {
             const std::string_view option = argv[i];
@@ -53,6 +57,15 @@ int main(int argc, char** argv) {
                 continue;
             }
 
+            if (option == "--camera-only") {
+                camera_only = true;
+                continue;
+            }
+            if (option == "--model") {
+                if (++i >= argc) throw std::invalid_argument("Missing model path");
+                model = argv[i];
+                continue;
+            }
             if (option == "--headless") {
                 headless = true;
                 continue;
@@ -84,6 +97,8 @@ int main(int argc, char** argv) {
             *target = parse_int(argv[i], minimum, maximum);
         }
 
+        std::unique_ptr<wgr::PalmDetector> detector;
+        if (!camera_only) detector = std::make_unique<wgr::PalmDetector>(model);
         wgr::Camera camera(config);
         std::cout << "Camera reports " << camera.width() << 'x' << camera.height()
                   << " @ " << camera.fps() << " FPS\n";
@@ -102,6 +117,10 @@ int main(int argc, char** argv) {
 
         bool check_visibility = true;
         while (camera.read(frame)) {
+            if (mirror && !headless) cv::flip(frame, frame, 1);
+            const auto inference_start = Clock::now();
+            const auto palms = detector ? detector->detect(frame) : std::vector<wgr::Palm>{};
+            const double inference_ms = std::chrono::duration<double, std::milli>(Clock::now() - inference_start).count();
             ++frames;
             ++total_frames;
             const auto now = Clock::now();
@@ -112,7 +131,8 @@ int main(int argc, char** argv) {
                 interval_start = now;
                 if (headless) {
                     std::cout << "Captured " << total_frames << " frames | "
-                              << measured_fps << " FPS\n";
+                              << measured_fps << " FPS | palms: " << palms.size()
+                              << " | detection: " << inference_ms << " ms\n";
                 }
             }
 
@@ -123,13 +143,18 @@ int main(int argc, char** argv) {
             }
             if (headless) continue;
 
-            if (mirror) {
-                cv::flip(frame, frame, 1);
+            for (const auto& palm : palms) {
+                const cv::Rect2f visible = palm.box & cv::Rect2f(0, 0, frame.cols, frame.rows);
+                if (!visible.empty()) cv::rectangle(frame, cv::Rect(visible), {0, 255, 0}, 2);
+                for (const auto& point : palm.landmarks)
+                    cv::circle(frame, point, 3, {0, 255, 255}, -1);
+                if (!visible.empty()) cv::putText(frame, std::to_string(cvRound(palm.confidence * 100)) + "%",
+                    cv::Point(cvRound(visible.x), cvRound(visible.y) + 18), cv::FONT_HERSHEY_SIMPLEX, 0.5, {0, 255, 0}, 1);
             }
 
             std::ostringstream label;
             label << frame.cols << 'x' << frame.rows << " | FPS: "
-                  << std::fixed << std::setprecision(1) << measured_fps;
+                  << std::fixed << std::setprecision(1) << measured_fps << " | Palms: " << palms.size() << " | " << inference_ms << " ms";
             cv::putText(frame, label.str(), {12, 28}, cv::FONT_HERSHEY_SIMPLEX,
                         0.65, {0, 255, 0}, 2, cv::LINE_AA);
             cv::imshow(title, frame);

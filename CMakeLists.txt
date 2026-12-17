@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.1 LANGUAGES CXX)
+project(WGR VERSION 0.0.2 LANGUAGES CXX)
 
-find_package(OpenCV REQUIRED COMPONENTS core videoio highgui imgproc)
+find_package(OpenCV REQUIRED COMPONENTS core videoio highgui imgproc dnn)
 
-add_executable(wgr src/main.cpp src/camera.cpp)
+add_executable(wgr src/main.cpp src/camera.cpp src/palm_detector.cpp)
 target_compile_features(wgr PRIVATE cxx_std_23)
 set_target_properties(wgr PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(wgr PRIVATE include ${OpenCV_INCLUDE_DIRS})
