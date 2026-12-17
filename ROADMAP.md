@@ -1,0 +1,26 @@
+# Roadmap
+
+All milestones are proposed, not released.
+
+## v0.1 — Vision prototype
+- Capture timestamped camera frames.
+- Integrate palm and hand landmark models; verify model licensing.
+- Visualize landmarks and benchmark inference.
+
+## v0.2 — Gesture engine
+- Normalize and filter landmarks; implement static poses and swipe/pinch state machines.
+- Add explicit activation, confidence thresholds and cancellation.
+- Test recorded landmark sequences without retaining video.
+
+## v0.3 — Wayland integration
+- Probe portal/libei capabilities and Hyprland IPC.
+- Deliver discrete desktop actions and pointer input where authorized.
+- Evaluate continuous gesture delivery; document compositor-specific gaps.
+
+## v0.4 — User experience
+- Add Qt/QML settings, calibration, profiles and diagnostics.
+- Experiment with custom gestures using DTW.
+
+## v1.0 — Stable release
+- Validate supported environments, latency, false activations and recovery.
+- Package dependencies and publish installation and privacy documentation.
