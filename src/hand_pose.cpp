@@ -33,9 +33,13 @@ std::optional<HandPose> HandPoseEstimator::estimate(const cv::Mat& frame, const 
     const double radians = angle * CV_PI / 180.0;
     const double a = std::cos(radians);
     const double b = std::sin(radians);
-    cv::Mat affine = (cv::Mat_<double>(2, 3) <<
-        a, b, (1.0 - a) * center.x - b * center.y,
-        -b, a, b * center.x + (1.0 - a) * center.y);
+    cv::Mat affine(2, 3, CV_64F);
+    affine.at<double>(0, 0) = a;
+    affine.at<double>(0, 1) = b;
+    affine.at<double>(0, 2) = (1.0 - a) * center.x - b * center.y;
+    affine.at<double>(1, 0) = -b;
+    affine.at<double>(1, 1) = a;
+    affine.at<double>(1, 2) = b * center.x + (1.0 - a) * center.y;
 
     float xmin = std::numeric_limits<float>::max(), ymin = xmin;
     float xmax = -xmin, ymax = -xmin;
@@ -52,7 +56,9 @@ std::optional<HandPose> HandPoseEstimator::estimate(const cv::Mat& frame, const 
     const double cy = (ymin + ymax) / 2.0 - 0.4 * h;
     affine.at<double>(0,2) -= cx - side / 2.0;
     affine.at<double>(1,2) -= cy - side / 2.0;
-    affine *= scale;
+    for (int row = 0; row < 2; ++row)
+        for (int col = 0; col < 3; ++col)
+            affine.at<double>(row, col) *= scale;
 
     cv::Mat crop, rgb;
     cv::warpAffine(frame, crop, affine, {size,size}, cv::INTER_LINEAR, cv::BORDER_CONSTANT);
@@ -79,9 +85,13 @@ std::optional<HandPose> HandPoseEstimator::estimate(const cv::Mat& frame, const 
     if (!std::isfinite(det) || std::abs(det) < 1e-12) return std::nullopt;
     const double i00 = m11/det, i01 = -m01/det;
     const double i10 = -m10/det, i11 = m00/det;
-    const cv::Mat inverse = (cv::Mat_<double>(2,3) <<
-        i00, i01, -(i00*tx + i01*ty),
-        i10, i11, -(i10*tx + i11*ty));
+    cv::Mat inverse(2, 3, CV_64F);
+    inverse.at<double>(0, 0) = i00;
+    inverse.at<double>(0, 1) = i01;
+    inverse.at<double>(0, 2) = -(i00*tx + i01*ty);
+    inverse.at<double>(1, 0) = i10;
+    inverse.at<double>(1, 1) = i11;
+    inverse.at<double>(1, 2) = -(i10*tx + i11*ty);
     const cv::Mat values = outputs[0].clone();
     const float* raw = values.ptr<float>();
     HandPose hand{};
