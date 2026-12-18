@@ -1,4 +1,6 @@
 #include <wgr/gestures.hpp>
+#include <wgr/pose.hpp>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 
@@ -133,14 +135,33 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     require(!engine.armed(), "ambiguous hands disarm");
 }
 
-int main() {
-    const auto open = sample(0);
+void test_pose_geometry(const Hand& open, const Hand& fist) {
     const auto tripod = sample(1);
-    const auto fist = sample(2);
     require(classify(open, 1).open, "open geometry");
     require(classify(fist, 1).fist, "fist geometry");
     require(!classify(tripod, 1).fist && !classify(tripod, 1).holding, "old grab ignored");
     require(!classify(Hand{}, 1).valid, "invalid geometry");
+
+    auto relaxed = fist;
+    relaxed.landmarks[8] = {0.46f, 0.335f, 0};
+    const auto partial = classify(relaxed, 1);
+    require(partial.valid && partial.holding && !partial.fist,
+            "one uncertain finger only holds a grab");
+    relaxed.landmarks[8] = open.landmarks[8];
+    require(!classify(relaxed, 1).holding, "an extended finger breaks the hold");
+    relaxed.landmarks[8] = relaxed.landmarks[6];
+    require(!classify(relaxed, 1).valid, "a zero-length finger segment invalidates the pose");
+
+    auto mixed = open;
+    mixed.has_world_landmarks = true;
+    mixed.world_landmarks = flipped(fist).landmarks;
+    mixed.landmarks[0].x += 0.1f;
+    const auto pose = classify(mixed, 1.77f);
+    require(pose.fist && !pose.open && pose.normal_z * classify(open, 1).normal_z < -0.99f,
+            "world landmarks determine finger curl and orientation");
+    require(std::abs(pose.x - 0.52f) < 1e-5f && std::abs(pose.y - 0.56f) < 1e-5f,
+            "pointer position uses the original image coordinates");
+
     auto rotated = fist;
     for (auto& point : rotated.landmarks) {
         const float x = point.x;
@@ -149,6 +170,12 @@ int main() {
     }
     require(classify(rotated, 1).normal_z * classify(fist, 1).normal_z > 0.99f,
             "in-plane rotation preserves facing");
+}
+
+int main() {
+    const auto open = sample(0);
+    const auto fist = sample(2);
+    test_pose_geometry(open, fist);
     test_controls(open, fist, false);
     test_controls(flipped(open), flipped(fist), true);
     std::cout << "gesture tests passed\n";

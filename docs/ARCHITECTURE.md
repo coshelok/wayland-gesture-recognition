@@ -37,7 +37,8 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 | [frame.hpp](../include/wgr/frame.hpp) | Shared image and point data types. |
 | [src/hand_landmarker.cpp](../src/hand_landmarker.cpp), [hand_landmarker.hpp](../include/wgr/hand_landmarker.hpp) | Wrap the native MediaPipe C API and return hand landmarks. |
 | [tracking.hpp](../include/wgr/tracking.hpp) | Adaptive inference scheduling and landmark smoothing. |
-| [gestures.hpp](../include/wgr/gestures.hpp) | Classify hand poses, maintain gesture state and emit events. |
+| [pose.hpp](../include/wgr/pose.hpp) | Reads the landmarks of one hand in one frame to determine finger positions, palm orientation and pointer coordinates. |
+| [gestures.hpp](../include/wgr/gestures.hpp) | Tracks poses across frames, checks hold times and emits gesture events. |
 | [window_control.hpp](../include/wgr/window_control.hpp) | Translate gesture events into pointer and window movement; define the backend interface. |
 | [src/hyprland.cpp](../src/hyprland.cpp) | Communicate with the Hyprland Unix socket, check window identity and move or float windows. |
 | [src/virtual_pointer.cpp](../src/virtual_pointer.cpp), [virtual_pointer.hpp](../include/wgr/virtual_pointer.hpp) | Move the real cursor using the Wayland virtual pointer protocol. |
@@ -47,7 +48,11 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 
 ## Reading the code for the first time
 
-Start with `main.cpp`. Ignore the setup and statistics initially; look for the main loop and calls to `camera.read()`, `detector->detect()`, `gestures.observe()` and `preview->draw()`. Then read `gestures.hpp` to see how landmark positions become gesture events. Finally read `window_control.hpp` to understand what those events do.
+Start with the main loop in `main.cpp`. Follow the calls to `camera.read()`, `detector->detect()`, `gestures.observe()` and `preview->draw()`. To trace a fist grab, follow these steps.
+
+1. In `pose.hpp`, `classify()` checks whether all four non-thumb fingers are curled in the current frame.
+2. In `gestures.hpp`, `GestureEngine::observe()` checks whether control is armed and the fist has held long enough to begin a grab.
+3. In `window_control.hpp`, `WindowControl::on_event()` handles the grab event and asks the desktop backend to act.
 
 You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memory management to follow the basic gesture logic. Those details are isolated in the corresponding modules. For a small first change, try reading the default options in `settings.hpp` or the gesture timing rules in `gestures.hpp`.
 

@@ -21,7 +21,7 @@ A focused tiled window is temporarily made floating on grab. Release or cancella
 
 ## How recognition works
 
-MediaPipe provides 21 points for each hand. The classifier prefers 3D world landmarks; if they are unavailable, it uses image landmarks corrected for the camera aspect ratio. It examines the four non-thumb fingers using the angle at the middle landmark and the ratio of fingertip reach to finger-base reach from the wrist.
+MediaPipe provides 21 points for each hand. For each frame, `classify()` in [pose.hpp](../include/wgr/pose.hpp) uses 3D world landmarks when available. Otherwise it corrects image landmarks for the camera aspect ratio. It examines the four non-thumb fingers using the angle at the middle joint and the ratio of fingertip reach to finger-base reach from the wrist.
 
 - Open palm: all four fingers are extended and fingertip spread exceeds 0.45 palm widths.
 - Fist: all four non-thumb fingers are curled.

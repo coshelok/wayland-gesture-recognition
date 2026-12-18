@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.33 — Hand pose classification
+
+- Separate single-frame hand geometry in `pose.hpp` from gesture timing and events in `gestures.hpp`. Keep the same thresholds and calculations.
+- Test uncertain fingers, invalid joints and the use of world and image landmarks.
+
 ## 0.0.32 — Frame statistics
 
 - Move FPS and inference timing calculations out of the camera loop. Keep the existing `--stats` and `--frames` output.
