@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.34 — Gesture processing
+
+- Split hand tracking checks, activation, fist turns, pointer movement and dragging into small functions. Keep the same timing and event order.
+- Test the 350 ms activation threshold and how hand label confidence affects a grab.
+
 ## 0.0.33 — Hand pose classification
 
 - Separate single-frame hand geometry in `pose.hpp` from gesture timing and events in `gestures.hpp`. Keep the same thresholds and calculations.

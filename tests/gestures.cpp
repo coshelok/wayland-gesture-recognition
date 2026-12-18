@@ -135,6 +135,41 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     require(!engine.armed(), "ambiguous hands disarm");
 }
 
+void test_hand_change(Hand open, Hand fist) {
+    GestureEngine engine;
+    std::vector<GestureEvent> events;
+    auto emit = [&](GestureEvent event) {
+        events.push_back(event);
+    };
+
+    open.handedness = "Left";
+    open.handedness_score = 0.95f;
+    engine.observe({open}, 1, 0, emit);
+    engine.observe({open}, 1, 200, emit);
+    engine.observe({open}, 1, 349, emit);
+    require(!engine.armed(), "wait for the full activation time");
+    engine.observe({open}, 1, 350, emit);
+    require(engine.armed(), "arm after 350 ms");
+
+    // A single uncertain label must not interrupt the grab.
+    fist.handedness = "Right";
+    fist.handedness_score = 0.8f;
+    engine.observe({fist}, 1, 400, emit);
+    fist.handedness = "Left";
+    fist.handedness_score = 0.95f;
+    engine.observe({fist}, 1, 500, emit);
+    require(events.size() == 2 && events.back().gesture == Gesture::grab &&
+                events.back().phase == Phase::begin,
+            "uncertain hand labels keep the grab timer running");
+
+    fist.handedness = "Right";
+    engine.observe({fist}, 1, 550, emit);
+    require(!engine.armed() && events.size() == 4 && events[2].gesture == Gesture::grab &&
+                events[2].phase == Phase::cancel && events[3].gesture == Gesture::disarm &&
+                events[3].phase == Phase::cancel,
+            "a confident hand change cancels the grab before disarming");
+}
+
 void test_pose_geometry(const Hand& open, const Hand& fist) {
     const auto tripod = sample(1);
     require(classify(open, 1).open, "open geometry");
@@ -176,6 +211,7 @@ int main() {
     const auto open = sample(0);
     const auto fist = sample(2);
     test_pose_geometry(open, fist);
+    test_hand_change(open, fist);
     test_controls(open, fist, false);
     test_controls(flipped(open), flipped(fist), true);
     std::cout << "gesture tests passed\n";

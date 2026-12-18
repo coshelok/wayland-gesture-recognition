@@ -51,7 +51,7 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 Start with the main loop in `main.cpp`. Follow the calls to `camera.read()`, `detector->detect()`, `gestures.observe()` and `preview->draw()`. To trace a fist grab, follow these steps.
 
 1. In `pose.hpp`, `classify()` checks whether all four non-thumb fingers are curled in the current frame.
-2. In `gestures.hpp`, `GestureEngine::observe()` checks whether control is armed and the fist has held long enough to begin a grab.
+2. In `gestures.hpp`, `GestureEngine::observe()` checks which hand is in view. Once control is armed, `handle_turn()` can pause or stop motion. Otherwise `update_pointer()` starts a grab after 100 ms of a closed fist, and `update_grab()` handles movement and release on subsequent frames.
 3. In `window_control.hpp`, `WindowControl::on_event()` handles the grab event and asks the desktop backend to act.
 
 You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memory management to follow the basic gesture logic. Those details are isolated in the corresponding modules. For a small first change, try reading the default options in `settings.hpp` or the gesture timing rules in `gestures.hpp`.

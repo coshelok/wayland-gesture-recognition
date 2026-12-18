@@ -50,6 +50,7 @@ class GestureEngine {
 public:
     bool armed() const { return armed_; }
 
+    // The caller supplies emit, a function that receives each event in order.
     template <class Emit>
     void observe(const std::vector<Hand>& hands, float aspect, std::int64_t timestamp_ms, Emit&& emit) {
         if (last_observation_ms_ >= 0 &&
@@ -57,6 +58,7 @@ public:
             cancel(timestamp_ms, emit);
         }
         last_observation_ms_ = timestamp_ms;
+
         if (hands.size() != 1) {
             cancel(timestamp_ms, emit);
             return;
@@ -67,16 +69,14 @@ public:
             cancel(timestamp_ms, emit);
             return;
         }
-        if (has_previous_hand_ &&
-            (std::hypot(wrist.x - wrist_.x, wrist.y - wrist_.y) > 0.25f ||
-             (!handedness_.empty() && !hand.handedness.empty() && handedness_score_ > 0.8f &&
-              hand.handedness_score > 0.8f && handedness_ != hand.handedness))) {
+        if (hand_changed(hand)) {
             cancel(timestamp_ms, emit);
         }
         wrist_ = wrist;
         handedness_ = hand.handedness;
         handedness_score_ = hand.handedness_score;
         has_previous_hand_ = true;
+
         const auto pose = classify(hand, aspect);
         if (!pose.valid) {
             cancel(timestamp_ms, emit);
@@ -84,59 +84,17 @@ public:
         }
 
         if (!armed_) {
-            // Calibrate with the open palm facing the camera. This also works
-            // when the model does not provide a reliable handedness label.
-            if (held(pose.open && std::abs(pose.normal_z) >= 0.4f, activation_started_ms_, timestamp_ms,
-                     350)) {
-                palm_sign_ = std::copysign(1.0f, pose.normal_z);
-                armed_ = true;
-                activation_started_ms_ = -1;
-                emit(GestureEvent{Gesture::arm, Phase::end, timestamp_ms});
-            }
+            update_activation(pose, timestamp_ms, emit);
             return;
         }
-
-        const float facing = pose.normal_z * palm_sign_;
-        const bool turned = facing <= -0.4f && (pose.fist || (turn_started_ms_ >= 0 && pose.holding));
-        if (held(turned, turn_started_ms_, timestamp_ms, 150)) {
-            if (grabbing_) {
-                emit(event(Phase::cancel, timestamp_ms, last_pose_));
-            }
-            armed_ = false;
-            grabbing_ = false;
-            turn_started_ms_ = -1;
-            release_started_ms_ = -1;
-            grab_started_ms_ = -1;
-            emit(GestureEvent{Gesture::disarm, Phase::end, timestamp_ms});
+        // A turn takes priority over both free movement and dragging.
+        if (handle_turn(pose, timestamp_ms, emit)) {
             return;
         }
-
-        // Freeze during the turn, including the edge-on transition.
-        if (pose.holding && facing < 0.25f) {
-            release_started_ms_ = -1;
-            grab_started_ms_ = -1;
-            return;
-        }
-        if (!grabbing_) {
-            if (held(pose.fist, grab_started_ms_, timestamp_ms, 100)) {
-                grabbing_ = true;
-                grab_started_ms_ = -1;
-                origin_x_ = pose.x;
-                origin_y_ = pose.y;
-                last_pose_ = pose;
-                emit(event(Phase::begin, timestamp_ms, pose));
-            } else if (!pose.holding) {
-                emit(GestureEvent{Gesture::pointer, Phase::update, timestamp_ms, pose.x, pose.y});
-            }
-            return;
-        }
-        if (held(!pose.holding, release_started_ms_, timestamp_ms, 60)) {
-            emit(event(Phase::end, timestamp_ms, pose));
-            grabbing_ = false;
-            release_started_ms_ = -1;
-        } else if (pose.holding) {
-            last_pose_ = pose;
-            emit(event(Phase::update, timestamp_ms, pose));
+        if (grabbing_) {
+            update_grab(pose, timestamp_ms, emit);
+        } else {
+            update_pointer(pose, timestamp_ms, emit);
         }
     }
 
@@ -149,7 +107,7 @@ public:
 
     template <class Emit> void cancel(std::int64_t timestamp_ms, Emit&& emit) {
         if (grabbing_) {
-            emit(event(Phase::cancel, timestamp_ms, last_pose_));
+            emit(grab_event(Phase::cancel, timestamp_ms, last_pose_));
         }
         if (armed_) {
             emit(GestureEvent{Gesture::disarm, Phase::cancel, timestamp_ms});
@@ -165,6 +123,85 @@ public:
     }
 
 private:
+    bool hand_changed(const Hand& hand) const {
+        if (!has_previous_hand_) {
+            return false;
+        }
+        const Point3 wrist = hand.landmarks[0];
+        if (std::hypot(wrist.x - wrist_.x, wrist.y - wrist_.y) > 0.25f) {
+            return true;
+        }
+
+        // Ignore a left/right label change unless both readings are reliable.
+        const bool previous_reliable = !handedness_.empty() && handedness_score_ > 0.8f;
+        const bool current_reliable = !hand.handedness.empty() && hand.handedness_score > 0.8f;
+        return previous_reliable && current_reliable && handedness_ != hand.handedness;
+    }
+
+    void update_activation(const Pose& pose, std::int64_t timestamp_ms, auto& emit) {
+        const bool palm_visible = pose.open && std::abs(pose.normal_z) >= 0.4f;
+        if (!held(palm_visible, activation_started_ms_, timestamp_ms, 350)) {
+            return;
+        }
+
+        // The open palm sets the reference direction for either hand.
+        palm_sign_ = std::copysign(1.0f, pose.normal_z);
+        armed_ = true;
+        activation_started_ms_ = -1;
+        emit(GestureEvent{Gesture::arm, Phase::end, timestamp_ms});
+    }
+
+    // Return true when the turn pauses motion or stops control entirely.
+    bool handle_turn(const Pose& pose, std::int64_t timestamp_ms, auto& emit) {
+        const float facing = pose.normal_z * palm_sign_;
+        const bool continuing_turn = turn_started_ms_ >= 0 && pose.holding;
+        const bool turned = facing <= -0.4f && (pose.fist || continuing_turn);
+        if (held(turned, turn_started_ms_, timestamp_ms, 150)) {
+            if (grabbing_) {
+                emit(grab_event(Phase::cancel, timestamp_ms, last_pose_));
+            }
+            armed_ = false;
+            grabbing_ = false;
+            turn_started_ms_ = -1;
+            release_started_ms_ = -1;
+            grab_started_ms_ = -1;
+            emit(GestureEvent{Gesture::disarm, Phase::end, timestamp_ms});
+            return true;
+        }
+
+        // Freeze movement as soon as the fist turns sideways.
+        if (pose.holding && facing < 0.25f) {
+            release_started_ms_ = -1;
+            grab_started_ms_ = -1;
+            return true;
+        }
+        return false;
+    }
+
+    void update_pointer(const Pose& pose, std::int64_t timestamp_ms, auto& emit) {
+        if (held(pose.fist, grab_started_ms_, timestamp_ms, 100)) {
+            grabbing_ = true;
+            grab_started_ms_ = -1;
+            origin_x_ = pose.x;
+            origin_y_ = pose.y;
+            last_pose_ = pose;
+            emit(grab_event(Phase::begin, timestamp_ms, pose));
+        } else if (!pose.holding) {
+            emit(GestureEvent{Gesture::pointer, Phase::update, timestamp_ms, pose.x, pose.y});
+        }
+    }
+
+    void update_grab(const Pose& pose, std::int64_t timestamp_ms, auto& emit) {
+        if (held(!pose.holding, release_started_ms_, timestamp_ms, 60)) {
+            emit(grab_event(Phase::end, timestamp_ms, pose));
+            grabbing_ = false;
+            release_started_ms_ = -1;
+        } else if (pose.holding) {
+            last_pose_ = pose;
+            emit(grab_event(Phase::update, timestamp_ms, pose));
+        }
+    }
+
     static bool held(bool condition, std::int64_t& started_ms, std::int64_t timestamp_ms,
                      int duration_ms) {
         if (!condition) {
@@ -177,7 +214,7 @@ private:
         return timestamp_ms - started_ms >= duration_ms;
     }
 
-    GestureEvent event(Phase phase, std::int64_t timestamp_ms, const Pose& pose) const {
+    GestureEvent grab_event(Phase phase, std::int64_t timestamp_ms, const Pose& pose) const {
         return {Gesture::grab,
                 phase,
                 timestamp_ms,
