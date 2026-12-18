@@ -6,8 +6,8 @@
 namespace wgr {
 struct CameraConfig {
     int index = 0;
-    int width = 640;
-    int height = 480;
+    int width = 1280;
+    int height = 720;
     int fps = 30;
 };
 

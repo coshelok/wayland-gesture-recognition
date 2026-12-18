@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.10 — HD capture and sensitivity
+
+- Request 1280x720 at 30 FPS by default and report actual RGB dimensions.
+- Make the preview resizable; add `--gain` to configure pointer and window movement sensitivity independently of capture resolution.
+- Actual camera modes and performance require hardware validation.
+
 ## 0.0.9 — Five-finger grab and cursor
 
 - Replace pinch with five-finger gather and palm-center pointer motion.

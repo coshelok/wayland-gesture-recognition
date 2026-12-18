@@ -11,7 +11,7 @@ void require(bool ok, const char* operation) {
 }
 
 Preview::Preview(int width, int height) : width_(width), height_(height) {
-    window_.reset(SDL_CreateWindow("WGR", width, height, 0));
+    window_.reset(SDL_CreateWindow("WGR", width, height, SDL_WINDOW_RESIZABLE));
     require(bool(window_), "Create preview window");
     // A small diagnostic window does not need to wake a discrete GPU.
     renderer_.reset(SDL_CreateRenderer(window_.get(), "software"));

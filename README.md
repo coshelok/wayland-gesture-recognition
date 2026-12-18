@@ -2,7 +2,7 @@
 
 Camera-based, touchless input for Wayland desktops, written in C++.
 
-> Status: 0.0.9 — experimental Hyprland cursor and five-finger window control. Live validation pending. Other compositors are not supported for window control yet.
+> Status: 0.0.10 — HD camera and configurable cursor sensitivity. Live validation pending. Other compositors are not supported for window control yet.
 
 ## Build and run (Linux x86_64)
 
@@ -24,7 +24,7 @@ cmake --build build
 
 The bootstrap extracts a pinned native MediaPipe library from the official Linux wheel, checks its SHA-256, downloads matching C API headers and the official model bundle. Python, pip, Bazel and ONNX are not needed at runtime or for this bootstrap. The prebuilt SDK targets Linux x86_64 with glibc 2.28+; system shared library dependencies may still be required.
 
-The default camera request is 640x480 RGB24 at 30 FPS. SDL selects the closest supported camera rate and converts camera pixels to RGB24. Real processed FPS depends on camera, inference and preview speed. The preview shows only camera and skeleton. Use `--stats` for terminal diagnostics and `--list-cameras` to enumerate devices. One hand is tracked by default; use `--hands 2` for two. Use `--camera-only` to skip inference, `--headless --stats --frames 300` to diagnose capture and inference without a window, or `--model PATH` for a custom compatible task bundle. Preview mirroring changes only display, not the landmarks sent to the application. Press Q or Escape to exit the preview.
+The default camera request is 1280x720 RGB24 at 30 FPS. SDL selects the closest supported camera rate and converts camera pixels to RGB24. Real processed FPS depends on camera, inference and preview speed. The resizable preview shows only camera and skeleton. Use `--width 640 --height 480` for lower capture cost, or `--width 1920 --height 1080` to request Full HD. Camera resolution does not necessarily change physical field of view. Actual RGB frame dimensions are reported at startup. Use `--stats` for terminal diagnostics and `--list-cameras` to enumerate devices. One hand is tracked by default; use `--hands 2` for two. Use `--camera-only` to skip inference, `--headless --stats --frames 300` to diagnose capture and inference without a window, or `--model PATH` for a custom compatible task bundle. Preview mirroring changes only display, not the landmarks sent to the application. Press Q or Escape to exit the preview.
 
 ### Adaptive tracking
 
@@ -64,7 +64,7 @@ c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
 ./build/wgr --window-control
 ```
 
-This opt-in mode runs without a preview to avoid stealing focus. Focus an existing floating, non-fullscreen window. Hold your open palm to arm, move your palm to steer the real cursor, gather all five fingertips over the window and move your hand. Open your fingers to release. Cursor and window move together through IPC; this is not a native button drag and does not change the cursor icon. A fist or tracking loss cancels movement. Ctrl+C exits. No root, virtual mouse, shell commands or extra library is intended to be needed; compositor IPC must be available to the session user. Tiled windows are deliberately left alone; use your compositor's existing floating-window shortcut first. The backend checks focus and window identity, stops on IPC error and does not automatically reacquire until the next grab. Movement is relative and horizontally mirrored by default; `--no-mirror` reverses that convention. Already applied movement is not undone on cancellation.
+This opt-in mode runs without a preview to avoid stealing focus. Focus an existing floating, non-fullscreen window. Hold your open palm to arm, move your palm to steer the real cursor, gather all five fingertips over the window and move your hand. Open your fingers to release. Cursor and window move together through IPC; this is not a native button drag and does not change the cursor icon. A fist or tracking loss cancels movement. Ctrl+C exits. No root, virtual mouse, shell commands or extra library is intended to be needed; compositor IPC must be available to the session user. Tiled windows are deliberately left alone; use your compositor's existing floating-window shortcut first. The backend checks focus and window identity, stops on IPC error and does not automatically reacquire until the next grab. Use `--gain 3200` for twice the default pointer and window sensitivity (1600 logical pixels per normalized image unit, before per-update limits). Movement is relative and horizontally mirrored by default; `--no-mirror` reverses that convention. Already applied movement is not undone on cancellation.
 
 Uses Hyprland's Unix socket and attempts Lua dispatch with explicit legacy-dispatch fallback. If IPC reports permission denied, run as the logged-in user and check `hyprctl version`, `hyprctl cursorpos` and socket permissions. Do not chmod the socket or run the application as root. Actual compositor compatibility and responsiveness remain to be tested. No KDE, GNOME or Sway backend yet.
 

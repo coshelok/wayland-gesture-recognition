@@ -43,12 +43,12 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 }
 
 void usage() {
-    std::cout << "WGR 0.0.9 (SDL3 + MediaPipe)\n"
+    std::cout << "WGR 0.0.10 (SDL3 + MediaPipe)\n"
               << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N]\n"
               << "           [--hands 1|2] [--model PATH] [--headless] [--frames N]\n"
               << "           [--no-mirror] [--camera-only] [--stats]\n"
               << "           [--list-cameras] [--self-test] [--full-rate] [--raw]\n"
-              << "           [--gestures] [--gesture-updates] [--window-control]\n";
+              << "           [--gestures] [--gesture-updates] [--window-control] [--gain N]\n";
 }
 }
 
@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
         bool self_test = false, stats = false, list = false;
         bool adaptive = true, smooth = true;
         bool gesture_log = false, gesture_updates = false, window_control = false;
-        int frame_limit = 0, max_hands = 1;
+        int frame_limit = 0, max_hands = 1, gain = 1600;
         std::string model = WGR_DEFAULT_MODEL;
         for (int i=1; i<argc; ++i) {
             const std::string_view option = argv[i];
@@ -85,6 +85,7 @@ int main(int argc, char** argv) {
             else if (option == "--width") target = &config.width;
             else if (option == "--height") target = &config.height;
             else if (option == "--fps") { target = &config.fps; maximum = 240; }
+            else if (option == "--gain") { target = &gain; minimum = 100; maximum = 10000; }
             else if (option == "--frames") { target = &frame_limit; maximum = 1000000; }
             else if (option == "--hands") { target = &max_hands; maximum = 2; }
             else throw std::invalid_argument("Unknown option: " + std::string(option));
@@ -121,7 +122,7 @@ int main(int argc, char** argv) {
         auto backend = window_control ? wgr::make_hyprland_backend() : nullptr;
         std::unique_ptr<wgr::WindowControl> control;
         if (backend) {
-            control = std::make_unique<wgr::WindowControl>(*backend,1600,mirror);
+            control = std::make_unique<wgr::WindowControl>(*backend,static_cast<float>(gain),mirror);
             gesture_log = true;
             std::cout << "Window control enabled (Hyprland, floating windows only). Arm with open palm, move the cursor, gather all fingertips over a focused floating window to grab. Ctrl+C to exit.\n";
         }
@@ -187,6 +188,7 @@ int main(int argc, char** argv) {
                         std::cout << " @ " << double(spec.framerate_numerator)/spec.framerate_denominator << " FPS";
                     std::cout << " (negotiated)\n";
                 }
+                std::cout << "Actual RGB frame: " << frame.width << 'x' << frame.height << '\n';
                 reported_format = true;
             }
             const auto timestamp = std::max(last_timestamp + 1,
