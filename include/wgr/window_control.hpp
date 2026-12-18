@@ -1,5 +1,6 @@
 #pragma once
 #include <wgr/gestures.hpp>
+#include <wgr/tracking.hpp>
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -24,8 +25,8 @@ std::unique_ptr<WindowBackend> make_hyprland_backend();
 
 class WindowControl {
 public:
-    explicit WindowControl(WindowBackend& backend,float gain=1600,bool mirror=true)
-        : backend_(backend),gain_(gain),mirror_(mirror) {}
+    explicit WindowControl(WindowBackend& backend,float gain=1600,bool mirror=true, bool smooth=true)
+        : backend_(backend),gain_(gain),mirror_(mirror),smooth_(smooth) {}
     void on_event(const GestureEvent& e) {
         if (e.gesture==Gesture::arm && e.phase==Phase::end) {
             armed_=true; reset_pointer(); return;
@@ -36,12 +37,17 @@ public:
         if (!armed_) return;
         if (e.gesture==Gesture::pointer && !grabbing_) {
             if (!std::isfinite(e.x)||!std::isfinite(e.y)) {reset_pointer();return;}
-            if (!baseline_ || e.timestamp_ms-last_move_>200) {
-                px_=e.x; py_=e.y; baseline_=true; last_move_=e.timestamp_ms; return;
+            if (!baseline_ || e.timestamp_ms-sample_ms_>200) {
+                px_ = filtered_x_ = e.x;
+                py_ = filtered_y_ = e.y;
+                baseline_ = true;
+                last_move_ = sample_ms_ = e.timestamp_ms;
+                return;
             }
+            filter_motion(e.x, e.y, e.timestamp_ms);
             if (e.timestamp_ms-last_move_<30) return;
-            const int dx=delta((e.x-px_)*horizontal_gain());
-            const int dy=delta((e.y-py_)*gain_);
+            const int dx=delta((filtered_x_-px_)*horizontal_gain());
+            const int dy=delta((filtered_y_-py_)*gain_);
             if (std::abs(dx)<2 && std::abs(dy)<2) return;
             last_move_=e.timestamp_ms;
             if (!backend_.pointer(dx,dy)) {reset_pointer();return;}
@@ -54,13 +60,16 @@ public:
         }
         if(e.phase==Phase::begin) {
             grabbing_=true; target_=backend_.focused_floating();
-            applied_x_=applied_y_=0; last_move_=e.timestamp_ms;
+            applied_x_ = applied_y_ = 0;
+            filtered_x_ = filtered_y_ = 0;
+            last_move_ = sample_ms_ = e.timestamp_ms;
             reset_pointer(); return;
         }
         if(!grabbing_ || !target_ || !std::isfinite(e.dx)||!std::isfinite(e.dy)) return;
+        filter_motion(e.dx, e.dy, e.timestamp_ms);
         if(e.timestamp_ms-last_move_<30) return;
-        const int x=static_cast<int>(std::lround(std::clamp(e.dx*horizontal_gain(),-2500.0f,2500.0f)));
-        const int y=static_cast<int>(std::lround(std::clamp(e.dy*gain_,-2500.0f,2500.0f)));
+        const int x=static_cast<int>(std::lround(std::clamp(filtered_x_*horizontal_gain(),-2500.0f,2500.0f)));
+        const int y=static_cast<int>(std::lround(std::clamp(filtered_y_*gain_,-2500.0f,2500.0f)));
         const int dx=std::clamp(x-applied_x_,-80,80),dy=std::clamp(y-applied_y_,-80,80);
         if(std::abs(dx)<3 && std::abs(dy)<3) return;
         last_move_=e.timestamp_ms;
@@ -68,12 +77,23 @@ public:
         applied_x_+=dx;applied_y_+=dy;
     }
 private:
+    void filter_motion(float x, float y, std::int64_t ms) {
+        const auto elapsed = ms - sample_ms_;
+        if (elapsed <= 0) return;
+        sample_ms_ = ms;
+        const float distance = std::hypot(x - filtered_x_, y - filtered_y_);
+        const float alpha = smooth_ ? motion_alpha(distance, elapsed / 1000.0f) : 1.0f;
+        filtered_x_ += alpha * (x - filtered_x_);
+        filtered_y_ += alpha * (y - filtered_y_);
+    }
     static int delta(float v) {return static_cast<int>(std::lround(std::clamp(v,-80.0f,80.0f)));}
     float horizontal_gain() const {return mirror_?-gain_:gain_;}
     void reset_pointer() {baseline_=false;}
     WindowBackend& backend_;
     float gain_;
-    bool mirror_,armed_=false,grabbing_=false,baseline_=false;
+    float filtered_x_ = 0, filtered_y_ = 0;
+    std::int64_t sample_ms_ = 0;
+    bool mirror_,smooth_,armed_=false,grabbing_=false,baseline_=false;
     std::optional<WindowTarget> target_;
     float px_=0,py_=0;
     int applied_x_=0,applied_y_=0;

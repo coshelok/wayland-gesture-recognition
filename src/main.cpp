@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
         auto backend = window_control ? wgr::make_hyprland_backend() : nullptr;
         std::unique_ptr<wgr::WindowControl> control;
         if (backend) {
-            control = std::make_unique<wgr::WindowControl>(*backend,static_cast<float>(gain),mirror);
+            control = std::make_unique<wgr::WindowControl>(*backend,static_cast<float>(gain),mirror,smooth);
             gesture_log = true;
             std::cout << "Window control enabled (Hyprland, floating windows only). Arm with open palm, move the cursor, join thumb, index and middle fingertips with ring or little finger extended over a focused floating window to grab. Ctrl+C to exit.\n";
         }
@@ -202,7 +202,7 @@ int main(int argc, char** argv) {
                 rate.observed(timestamp, !hands.empty());
                 // Gesture classification uses fresh, unsmoothed geometry. Preview smoothing is independent.
                 gestures.observe(hands,static_cast<float>(frame.width)/frame.height,timestamp,emit);
-                if (smooth) filter.update(hands, timestamp);
+                if (smooth && !headless) filter.update(hands, timestamp);
             }
 
 #if WGR_PREVIEW

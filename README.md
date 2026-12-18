@@ -30,7 +30,7 @@ The default camera request is 1280x720 RGB24 at 30 FPS. SDL selects the closest 
 
 Camera capture still requests 30 FPS. With no detected hands, MediaPipe runs at up to 10 Hz (actual rate depends on frame timing); with a detected hand it runs on every received frame, with a 400 ms grace period after loss. This does not reduce the camera's physical frame rate. A speed-adaptive EMA smooths normalized landmarks, with wrist/handedness matching for up to two hands. The filter resets on loss or gaps over 200 ms; world landmarks remain raw. This is a lightweight heuristic, not persistent hand identity tracking.
 
-Use `--full-rate` to disable adaptive inference and `--raw` to disable landmark smoothing. `--stats` reports camera-loop throughput separately from actual inference calls per second. Compare using:
+Use `--full-rate` to disable adaptive inference and `--raw` to disable smoothing of preview landmarks and pointer/window motion. Pose recognition and cancellation always use raw landmarks. `--stats` reports camera-loop throughput separately from actual inference calls per second. Compare using:
 
 ```sh
 ./build/wgr --headless --stats --frames 300

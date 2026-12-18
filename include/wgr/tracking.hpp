@@ -24,6 +24,11 @@ private:
     std::int64_t active_until_ = -1, next_search_ = 0;
 };
 
+inline float motion_alpha(float distance, float dt) {
+    const float cutoff = 2.0f + 12.0f * distance / dt;
+    return 1.0f - std::exp(-6.2831853f * cutoff * dt);
+}
+
 // Speed-adaptive EMA in normalized image space. Match by wrist and handedness;
 // never extrapolate a lost hand. World coordinates remain raw.
 class LandmarkFilter {
@@ -62,9 +67,7 @@ public:
             for (std::size_t k=0; k<21; ++k) {
                 auto& p = hands[i].landmarks[k];
                 const auto& q = prev.landmarks[k];
-                const float speed = distance(p,q)/dt;
-                const float cutoff = 2.0f + 12.0f*speed;
-                const float alpha = 1.0f - std::exp(-6.2831853f*cutoff*dt);
+                const float alpha = motion_alpha(distance(p,q), dt);
                 p = {q.x+alpha*(p.x-q.x), q.y+alpha*(p.y-q.y), q.z+alpha*(p.z-q.z)};
             }
         }

@@ -14,7 +14,7 @@ struct Fake:WindowBackend {
     }
 };
 int main(){
-    Fake f; WindowControl c(f,1000,true);
+    Fake f; WindowControl c(f,1000,true,false);
     auto grab=[&](Phase p,int t,float x=0,float y=0){c.on_event({Gesture::grab,p,t,0,0,x,y});};
     grab(Phase::begin,0);grab(Phase::update,40,.05f,.02f);
     require(f.calls==0,"unarmed");
@@ -42,5 +42,18 @@ int main(){
     c.on_event({Gesture::disarm,Phase::end,500});
     grab(Phase::begin,550);grab(Phase::update,590,.1f,.1f);
     require(f.calls==2,"disarm");
+    Fake filtered;
+    WindowControl motion(filtered, 1000, false);
+    motion.on_event({Gesture::arm, Phase::end, 0});
+    motion.on_event({Gesture::pointer, Phase::update, 10, .2f, .2f});
+    motion.on_event({Gesture::pointer, Phase::update, 43, .21f, .2f});
+    require(filtered.px > 0 && filtered.px < 10, "smooth small pointer motion");
+    motion.on_event({Gesture::grab, Phase::begin, 80});
+    motion.on_event({Gesture::grab, Phase::update, 113, 0, 0, .01f, 0});
+    require(filtered.x == filtered.px && filtered.y == 0, "smooth grab from new origin");
+    motion.on_event({Gesture::grab, Phase::cancel, 120});
+    motion.on_event({Gesture::pointer, Phase::update, 130, .7f, .3f});
+    motion.on_event({Gesture::pointer, Phase::update, 163, .7f, .3f});
+    require(filtered.px == filtered.x && filtered.py == 0, "reset after cancellation");
     std::cout<<"window control tests passed\n";
 }
