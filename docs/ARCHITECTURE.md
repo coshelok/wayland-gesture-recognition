@@ -62,7 +62,8 @@ You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memor
 
 - SDL3 camera capture defaults to the highest native pixel count. The frame rate closest to the requested FPS breaks ties. Explicit dimensions request a scaled output.
 - `Camera::read()` acquires a frame and skips up to eight older frames if newer ones are queued. It uses RGB24 frames directly and converts other formats at the same dimensions. If conversion fails, it releases the frame and returns `false` so the main loop can keep checking for tracking loss.
-- MediaPipe runs locally in VIDEO mode on the CPU. Input timestamps increase monotonically. Image landmarks are normalized; world landmarks are in meters.
+- MediaPipe runs locally in VIDEO mode on the CPU. Input timestamps increase monotonically. In `HandLandmarker::detect()`, `create_image()` removes row padding when needed. After detection, `read_hands()` copies the results before MediaPipe releases its memory.
+- Each hand needs 21 valid image landmarks in normalized coordinates. A second set of 21 landmarks in meters is optional. If those world landmarks are missing or invalid, WGR uses the image coordinates for pose recognition.
 - Adaptive inference searches at up to 10 Hz when no hand is detected, runs on received frames while a hand is detected and keeps full-rate inference for 400 ms after loss. This does not change the physical camera rate.
 - Pose classification uses raw landmarks. The optional preview uses a speed-adaptive exponential moving average (EMA) to reduce jitter. Desktop motion is filtered independently.
 - MediaPipe can return two hands in a different order between frames. `match_hands()` compares wrist distances and reliable left/right labels to find the best pairing. Each previous hand can match only once. `smooth_hand()` uses that match to smooth the 21 image landmarks. A new hand starts with its measured coordinates.

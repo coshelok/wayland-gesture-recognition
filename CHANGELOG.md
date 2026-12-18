@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.39 — MediaPipe hand detection
+
+- Separate RGB frame preparation, MediaPipe detection and reading the results.
+- Share the checks for all 21 image and world landmarks. Invalid image coordinates still exclude a hand. Invalid world coordinates still allow recognition using image coordinates.
+
 ## 0.0.38 — Camera capture
 
 - Separate frame acquisition and RGB conversion in `Camera::read()`. Keep the native dimensions, frame queue limit and recovery from damaged frames.
