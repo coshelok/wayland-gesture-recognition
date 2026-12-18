@@ -60,7 +60,8 @@ You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memor
 
 ## Important implementation details
 
-- Camera capture uses SDL3. The default chooses the highest native pixel count, with the closest requested FPS as a tie-breaker. Explicit dimensions request a scaled output. Frames are converted to RGB24.
+- SDL3 camera capture defaults to the highest native pixel count. The frame rate closest to the requested FPS breaks ties. Explicit dimensions request a scaled output.
+- `Camera::read()` acquires a frame and skips up to eight older frames if newer ones are queued. It uses RGB24 frames directly and converts other formats at the same dimensions. If conversion fails, it releases the frame and returns `false` so the main loop can keep checking for tracking loss.
 - MediaPipe runs locally in VIDEO mode on the CPU. Input timestamps increase monotonically. Image landmarks are normalized; world landmarks are in meters.
 - Adaptive inference searches at up to 10 Hz when no hand is detected, runs on received frames while a hand is detected and keeps full-rate inference for 400 ms after loss. This does not change the physical camera rate.
 - Pose classification uses raw landmarks. The optional preview uses a speed-adaptive exponential moving average (EMA) to reduce jitter. Desktop motion is filtered independently.

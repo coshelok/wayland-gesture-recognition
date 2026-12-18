@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.38 — Camera capture
+
+- Separate frame acquisition and RGB conversion in `Camera::read()`. Keep the native dimensions, frame queue limit and recovery from damaged frames.
+- Make the frame rate comparison explicit when native camera modes have equal pixel counts.
+
 ## 0.0.37 — Preview hand tracking
 
 - Separate matching hands across frames from smoothing their image landmarks. Keep the existing matching thresholds and smoothing formula.

@@ -36,10 +36,12 @@ SDL_Camera* open_native(SDL_CameraID id, int fps) {
             continue;
         }
         const auto pixel_count = static_cast<std::int64_t>(mode->width) * mode->height;
-        const double fps_error =
-            mode->framerate_denominator > 0 && mode->framerate_numerator > 0
-                ? std::abs(double(mode->framerate_numerator) / mode->framerate_denominator - fps)
-                : std::numeric_limits<double>::infinity();
+        // Prefer more pixels. At equal resolution, choose the closest known frame rate.
+        double fps_error = std::numeric_limits<double>::infinity();
+        if (mode->framerate_denominator > 0 && mode->framerate_numerator > 0) {
+            const double mode_fps = double(mode->framerate_numerator) / mode->framerate_denominator;
+            fps_error = std::abs(mode_fps - fps);
+        }
         if (pixel_count > selected_pixel_count ||
             (pixel_count == selected_pixel_count && fps_error < best_fps_error)) {
             selected_mode = mode;
@@ -111,12 +113,36 @@ Camera::~Camera() {
 }
 
 bool Camera::read() {
+    if (!acquire_latest_frame()) {
+        return false;
+    }
+    if (frame_->format == SDL_PIXELFORMAT_RGB24) {
+        return true;
+    }
+    if (convert_to_rgb()) {
+        return true;
+    }
+
+    // A failed conversion can leave a partial image in the RGB buffer.
+    // Drop this frame so tracking can time out normally while we wait for the next one.
+    ++conversion_drops_;
+    const auto now = SDL_GetTicks();
+    if (now >= next_warning_ms_) {
+        std::cerr << "WGR: skipping camera frame (" << SDL_GetPixelFormatName(frame_->format)
+                  << "): " << SDL_GetError() << '\n';
+        next_warning_ms_ = now + 5000;
+    }
+    release_frame();
+    return false;
+}
+
+bool Camera::acquire_latest_frame() {
     release_frame();
     frame_ = SDL_AcquireCameraFrame(camera_, nullptr);
     if (!frame_) {
         return false;
     }
-    // SDL owns the queue. Keep only the newest available frame; bound the drain.
+    // Limit the number of skipped frames so a busy camera cannot stall the main loop.
     for (int i = 0; i < 8; ++i) {
         SDL_Surface* newer = SDL_AcquireCameraFrame(camera_, nullptr);
         if (!newer) {
@@ -125,32 +151,20 @@ bool Camera::read() {
         release_frame();
         frame_ = newer;
     }
-    // Convert the newest native frame at its original dimensions.
-    if (frame_->format != SDL_PIXELFORMAT_RGB24) {
-        if (!rgb_ || rgb_->w != frame_->w || rgb_->h != frame_->h) {
-            rgb_.reset(SDL_CreateSurface(frame_->w, frame_->h, SDL_PIXELFORMAT_RGB24));
-            if (!rgb_) {
-                throw std::runtime_error(std::string("Create RGB frame: ") + SDL_GetError());
-            }
-        }
-        if (!SDL_ConvertPixelsAndColorspace(frame_->w, frame_->h, frame_->format,
-                                            SDL_GetSurfaceColorspace(frame_), 0, frame_->pixels,
-                                            frame_->pitch, rgb_->format, SDL_COLORSPACE_SRGB, 0,
-                                            rgb_->pixels, rgb_->pitch)) {
-            // A damaged packet can leave the RGB buffer partially written.
-            // Treat it like a missing frame so the tracking timeout still runs.
-            ++conversion_drops_;
-            const auto now = SDL_GetTicks();
-            if (now >= next_warning_ms_) {
-                std::cerr << "WGR: skipping camera frame (" << SDL_GetPixelFormatName(frame_->format)
-                          << "): " << SDL_GetError() << '\n';
-                next_warning_ms_ = now + 5000;
-            }
-            release_frame();
-            return false;
+    return true;
+}
+
+bool Camera::convert_to_rgb() {
+    // Reuse the buffer while the frame dimensions stay the same.
+    if (!rgb_ || rgb_->w != frame_->w || rgb_->h != frame_->h) {
+        rgb_.reset(SDL_CreateSurface(frame_->w, frame_->h, SDL_PIXELFORMAT_RGB24));
+        if (!rgb_) {
+            throw std::runtime_error(std::string("Create RGB frame: ") + SDL_GetError());
         }
     }
-    return true;
+    return SDL_ConvertPixelsAndColorspace(
+        frame_->w, frame_->h, frame_->format, SDL_GetSurfaceColorspace(frame_), 0, frame_->pixels,
+        frame_->pitch, rgb_->format, SDL_COLORSPACE_SRGB, 0, rgb_->pixels, rgb_->pitch);
 }
 
 RgbFrame Camera::frame() const {

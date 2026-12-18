@@ -35,12 +35,15 @@ public:
     static void list_devices();
 
 private:
+    bool acquire_latest_frame();
+    bool convert_to_rgb();
+    void release_frame();
+
     SDL_CameraID id_{};
     SDL_Camera* camera_ = nullptr;
     SDL_Surface* frame_ = nullptr;
     std::uint64_t conversion_drops_ = 0;
     Uint64 next_warning_ms_ = 0;
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgb_{nullptr, &SDL_DestroySurface};
-    void release_frame();
 };
 } // namespace wgr
