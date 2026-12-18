@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.32 — Frame statistics
+
+- Move FPS and inference timing calculations out of the camera loop. Keep the existing `--stats` and `--frames` output.
+- Test interval reporting and totals with and without detector runs.
+
 ## 0.0.31 — Changes since 0.0.12
 
 - Smooth pointer and window movement independently of gesture recognition and account for the camera aspect ratio.

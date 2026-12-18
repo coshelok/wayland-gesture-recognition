@@ -1,4 +1,5 @@
 #include <wgr/camera.hpp>
+#include <wgr/frame_stats.hpp>
 #include <wgr/settings.hpp>
 #include <wgr/hand_landmarker.hpp>
 #include <wgr/tracking.hpp>
@@ -10,7 +11,6 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
-#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -78,13 +78,9 @@ int main(int argc, char** argv) {
         std::unique_ptr<wgr::Preview> preview;
 #endif
         const auto start = Clock::now();
-        auto interval_start = start;
+        wgr::FrameStats stats(start);
         auto last_frame = start;
         std::int64_t last_timestamp = -1;
-        int frames = 0;
-        int total_frames = 0;
-        int detections = 0;
-        int total_detections = 0;
         wgr::TrackingRate tracking_rate(settings.adaptive);
         wgr::LandmarkFilter preview_filter;
         wgr::GestureEngine gestures;
@@ -109,7 +105,6 @@ int main(int argc, char** argv) {
             std::cout << '\n';
         };
         std::vector<wgr::Hand> hands;
-        double inference_time_ms = 0.0;
         bool frame_format_known = false;
 
         for (;;) {
@@ -170,10 +165,7 @@ int main(int argc, char** argv) {
             if (detector && tracking_rate.due(timestamp)) {
                 const auto inference_start = Clock::now();
                 hands = detector->detect(frame, timestamp);
-                inference_time_ms +=
-                    std::chrono::duration<double, std::milli>(Clock::now() - inference_start).count();
-                ++detections;
-                ++total_detections;
+                stats.record_inference(Clock::now() - inference_start);
                 tracking_rate.observed(timestamp, !hands.empty());
                 // Gesture classification uses fresh, unsmoothed geometry. Preview smoothing is
                 // independent.
@@ -192,32 +184,14 @@ int main(int argc, char** argv) {
                 preview->draw(frame, hands, settings.mirror);
             }
 #endif
-            ++frames;
-            ++total_frames;
+            stats.record_frame();
             const auto now = Clock::now();
-            const auto elapsed = std::chrono::duration<double>(now - interval_start).count();
-            if (elapsed >= 1.0) {
-                if (settings.stats) {
-                    std::cout << std::fixed << std::setprecision(1)
-                              << "Camera FPS: " << frames / elapsed
-                              << " | Inference FPS: " << detections / elapsed
-                              << " | Hands: " << hands.size()
-                              << " | Conversion drops (total): " << camera.conversion_drops()
-                              << " | Mean detection: "
-                              << (detections ? inference_time_ms / detections : 0.0) << " ms\n";
-                }
-                interval_start = now;
-                frames = 0;
-                detections = 0;
-                inference_time_ms = 0;
+            if (settings.stats) {
+                stats.print_if_due(std::cout, now, hands.size(), camera.conversion_drops());
             }
-            if (settings.frame_limit > 0 && total_frames >= settings.frame_limit) {
+            if (settings.frame_limit > 0 && stats.total_frames() >= settings.frame_limit) {
                 gestures.cancel(now_ms(), emit_gesture);
-                const double seconds = std::chrono::duration<double>(now - start).count();
-                std::cout << "Processed " << total_frames << " frames | Average FPS: " << std::fixed
-                          << std::setprecision(1) << total_frames / seconds
-                          << " | Inference FPS: " << total_detections / seconds
-                          << " | Inferences: " << total_detections << '\n';
+                stats.print_summary(std::cout, now);
                 return 0;
             }
         }

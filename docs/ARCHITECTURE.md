@@ -31,6 +31,7 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 | File | What it does |
 |---|---|
 | [src/main.cpp](../src/main.cpp) | Starts the application, reads frames, calls the detector, dispatches events and updates the preview and statistics. |
+| [frame_stats.hpp](../include/wgr/frame_stats.hpp) | Counts processed frames and detector runs separately. Prints interval statistics for `--stats` and a summary when `--frames` is reached. |
 | [src/settings.cpp](../src/settings.cpp), [settings.hpp](../include/wgr/settings.hpp) | Parse command-line options and store application settings. |
 | [src/camera.cpp](../src/camera.cpp), [camera.hpp](../include/wgr/camera.hpp) | Select and open a webcam, discard stale frames and convert images to RGB24. |
 | [frame.hpp](../include/wgr/frame.hpp) | Shared image and point data types. |
@@ -41,7 +42,7 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 | [src/hyprland.cpp](../src/hyprland.cpp) | Communicate with the Hyprland Unix socket, check window identity and move or float windows. |
 | [src/virtual_pointer.cpp](../src/virtual_pointer.cpp), [virtual_pointer.hpp](../include/wgr/virtual_pointer.hpp) | Move the real cursor using the Wayland virtual pointer protocol. |
 | [src/preview.cpp](../src/preview.cpp), [preview.hpp](../include/wgr/preview.hpp) | Draw the camera image and hand skeleton in an optional SDL3 window. |
-| [tests/](../tests/) | Independent tests for tracking, gestures and window-control logic. |
+| [tests/](../tests/) | Independent tests for frame statistics, tracking, gestures and window-control logic. |
 | [CMakeLists.txt](../CMakeLists.txt) | Configure dependencies, build the executable and register tests. |
 
 ## Reading the code for the first time

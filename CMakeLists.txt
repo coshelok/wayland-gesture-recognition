@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.31 LANGUAGES C CXX)
+project(WGR VERSION 0.0.32 LANGUAGES C CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -47,6 +47,10 @@ target_compile_definitions(wgr PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(wgr_frame_stats_test tests/frame_stats.cpp)
+    target_include_directories(wgr_frame_stats_test PRIVATE include)
+    target_compile_features(wgr_frame_stats_test PRIVATE cxx_std_23)
+    add_test(NAME frame_stats COMMAND wgr_frame_stats_test)
     add_executable(wgr_tracking_test tests/tracking.cpp)
     target_include_directories(wgr_tracking_test PRIVATE include)
     target_compile_features(wgr_tracking_test PRIVATE cxx_std_23)
