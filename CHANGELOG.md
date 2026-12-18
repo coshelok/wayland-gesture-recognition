@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.42 — Hyprland reply parsing
+
+- Separate reply parsing from window management. Give hexadecimal address validation a named function while preserving the original parsing rules.
+- Add parser tests for cursor coordinates, tiled and floating windows, malformed records and windows belonging to WGR itself.
+
 ## 0.0.41 — Wayland pointer synchronization
 
 - Separate the synchronization callback, bounded wait and polling of the display socket into named steps. Preserve the 250 ms deadline, read/cancel pairing, error handling and pointer motion requests.

@@ -1,0 +1,59 @@
+#include <wgr/hyprland_reply.hpp>
+#include <unistd.h>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+using namespace wgr::hyprland_reply;
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) {
+        throw std::runtime_error(message);
+    }
+}
+
+std::string window(const std::string& address = "abc123", const std::string& fields =
+                       "\tat: -10,20\n\tsize: 640,480\n\tfloating: 0\n\tfullscreen: 0\n") {
+    const int pid = getpid() == 1 ? 2 : 1;
+    return "Window " + address + " -> Example:\n" + fields + "\tpid: " + std::to_string(pid) + "\n";
+}
+} // namespace
+
+int main() {
+    try {
+        require(trim(" \t ok\r\n") == "ok", "trim response");
+        require(trim(" \t\r\n").empty(), "trim whitespace");
+        const auto xy = parse_xy(" -120, 45 \n");
+        require(xy && xy->x == -120 && xy->y == 45, "signed cursor coordinates");
+        require(!parse_xy("1 2") && !parse_xy("1,2junk") && !parse_xy("999999999999,2"),
+                "reject malformed coordinates");
+
+        const auto tiled = parse_window(window());
+        require(tiled && tiled->target.address == "0xabc123" && !tiled->floating &&
+                    tiled->at.x == -10 && tiled->size.x == 640 && tiled->size.y == 480,
+                "valid tiled window");
+        const auto floating = parse_window(window("0xABC123",
+            "at: 0,0\nsize: 10,20\nfloating: 1\nfullscreen: 0\n"));
+        require(floating && floating->floating && floating->target.address == "0xABC123",
+                "valid floating window with prefixed address");
+        require(!parse_window(window("0")) && !parse_window(window("abc;bad")) &&
+                    !parse_window(window("12345678901234567")), "invalid window address");
+        require(!parse_window(window("abc", "at: 0,0\nsize: 1,1\nfloating: 0\nfullscreen: 1\n")),
+                "fullscreen window");
+        require(!parse_window(window("abc", "at: 0,0\nsize: 1,1\nfullscreen: 0\n")),
+                "missing floating state");
+        require(!parse_window(window("abc", "at: 0,0\nsize: 1,1\nfloating: 0\nfloating: 1\nfullscreen: 0\n")),
+                "duplicate floating state");
+        require(!parse_window(window("abc", "at: 0,0\nsize: 0,1\nfloating: 0\nfullscreen: 0\n")),
+                "zero window size");
+        require(!parse_window(window() + "pid: " + std::to_string(getpid()) + "\n"),
+                "never select own process");
+        require(!parse_window(window() + "pid: 123junk\n"), "invalid PID");
+        require(!parse_window("Invalid window"), "invalid window record");
+        std::cout << "Hyprland reply tests passed\n";
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}
