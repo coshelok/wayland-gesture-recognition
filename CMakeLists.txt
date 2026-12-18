@@ -30,7 +30,8 @@ set_target_properties(mediapipe_native PROPERTIES
     IMPORTED_LOCATION "${MEDIAPIPE_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${MEDIAPIPE_ROOT}/include")
 
-add_executable(wgr src/main.cpp src/camera.cpp src/hand_landmarker.cpp src/hyprland.cpp src/virtual_pointer.cpp
+add_executable(wgr src/main.cpp src/settings.cpp src/camera.cpp src/hand_landmarker.cpp
+    src/hyprland.cpp src/virtual_pointer.cpp
     "${POINTER_HEADER}" "${POINTER_CODE}")
 if(WGR_PREVIEW)
     target_sources(wgr PRIVATE src/preview.cpp)
