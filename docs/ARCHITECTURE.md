@@ -71,6 +71,7 @@ You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memor
 - Gesture events carry a gesture type, phase, timestamp and, when relevant, position, displacement and palm-facing value. Only one hand can control input.
 - The window controller is independent of the compositor implementation. The Hyprland backend currently uses the Wayland virtual pointer for free cursor movement and native Hyprland IPC for window dragging and cursor movement during a drag.
 - `hyprland_request()` uses one 45 ms deadline for connecting, sending a command and receiving the complete reply. Socket ownership stays inside the IPC module; window policy and Lua/legacy dispatch stay in `hyprland.cpp`.
+- Wayland synchronization waits for a compositor callback for at most 250 ms. `wait_for_events()` pairs a prepared read with either reading events or cancelling the read; `wait_for_sync()` drives the callback while respecting the deadline.
 - All desktop input is opt-in. The preview is disabled in window-control mode so it does not steal focus. There is no simulated mouse-button drag.
 
 ## Dependencies and limitations

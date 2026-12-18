@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.41 — Wayland pointer synchronization
+
+- Separate the synchronization callback, bounded wait and polling of the display socket into named steps. Preserve the 250 ms deadline, read/cancel pairing, error handling and pointer motion requests.
+
 ## 0.0.40 — Hyprland IPC
 
 - Separate Unix socket transport from window management, with named steps for connecting, sending and receiving. Preserve the shared 45 ms deadline, reply size limit and error handling.

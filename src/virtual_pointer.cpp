@@ -48,6 +48,58 @@ struct VirtualPointer::Impl {
     // indefinitely block camera processing or grab initiation.
     static void done(void* data, wl_callback*, std::uint32_t) { *static_cast<bool*>(data) = true; }
 
+    using Clock = std::chrono::steady_clock;
+    static constexpr auto sync_timeout = std::chrono::milliseconds(250);
+
+    // Every successful prepare_read must end in read_events or cancel_read.
+    // Retry an interrupted poll; the caller checks the same deadline again.
+    bool wait_for_events(Clock::time_point deadline, bool needs_flush) {
+        if (wl_display_prepare_read(display) != 0) {
+            return true;
+        }
+
+        const auto remaining_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                      deadline - Clock::now()).count();
+        short events = POLLIN;
+        if (needs_flush) {
+            events |= POLLOUT;
+        }
+        pollfd display_poll{wl_display_get_fd(display), events, 0};
+        const int timeout_ms = remaining_ms > 0 ? static_cast<int>(remaining_ms) : 0;
+        const int ready_count = poll(&display_poll, 1, timeout_ms);
+
+        if (ready_count > 0 && (display_poll.revents & POLLIN)) {
+            return wl_display_read_events(display) >= 0;
+        }
+
+        wl_display_cancel_read(display);
+        if (ready_count < 0 && errno == EINTR) {
+            return true;
+        }
+        return ready_count > 0 && !(display_poll.revents & (POLLERR | POLLHUP | POLLNVAL));
+    }
+
+    bool wait_for_sync(const bool& completed) {
+        const auto deadline = Clock::now() + sync_timeout;
+        while (Clock::now() < deadline) {
+            if (wl_display_dispatch_pending(display) < 0) {
+                return false;
+            }
+            if (completed) {
+                return true;
+            }
+
+            const int flush_result = wl_display_flush(display);
+            if (flush_result < 0 && errno != EAGAIN) {
+                return false;
+            }
+            if (!wait_for_events(deadline, flush_result < 0)) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     bool sync() {
         bool completed = false;
         auto* callback = wl_display_sync(display);
@@ -59,45 +111,8 @@ struct VirtualPointer::Impl {
             wl_callback_destroy(callback);
             return false;
         }
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
-        bool success = false;
-        while (std::chrono::steady_clock::now() < deadline) {
-            if (wl_display_dispatch_pending(display) < 0) {
-                break;
-            }
-            if (completed) {
-                success = true;
-                break;
-            }
-            const int flush_result = wl_display_flush(display);
-            if (flush_result < 0 && errno != EAGAIN) {
-                break;
-            }
-            // Prepare/read pairs prevent dispatch from unexpectedly blocking.
-            if (wl_display_prepare_read(display) != 0) {
-                continue;
-            }
-            const auto remaining_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                          deadline - std::chrono::steady_clock::now())
-                                          .count();
-            pollfd display_poll{wl_display_get_fd(display),
-                                static_cast<short>(POLLIN | (flush_result < 0 ? POLLOUT : 0)), 0};
-            const int ready_count =
-                poll(&display_poll, 1, remaining_ms > 0 ? static_cast<int>(remaining_ms) : 0);
-            if (ready_count > 0 && (display_poll.revents & POLLIN)) {
-                if (wl_display_read_events(display) < 0) {
-                    break;
-                }
-            } else {
-                wl_display_cancel_read(display);
-                if (ready_count < 0 && errno == EINTR) {
-                    continue;
-                }
-                if (ready_count <= 0 || (display_poll.revents & (POLLERR | POLLHUP | POLLNVAL))) {
-                    break;
-                }
-            }
-        }
+
+        const bool success = wait_for_sync(completed);
         wl_callback_destroy(callback);
         return success;
     }
