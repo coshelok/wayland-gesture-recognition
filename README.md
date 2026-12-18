@@ -4,9 +4,15 @@ Camera-based, touchless input for Wayland desktops, written in C++.
 
 > Status: 0.0.12 — fist grab and turn-to-stop control. Live validation pending. Other compositors are not supported for window control yet.
 
+## How it works
+
+SDL3 captures a camera frame, MediaPipe finds 21 landmarks per hand, and WGR turns those positions into gesture events. By default the application only displays the camera and skeleton. Desktop control is experimental and must be explicitly enabled.
+
+New to the code? Start with the [architecture and source-file guide](docs/ARCHITECTURE.md).
+
 ## Build and run (Linux x86_64)
 
-Install a C++23 compiler, CMake 3.20+, Ninja, SDL3 3.2+, Wayland client library and scanner, pkg-config, curl and unzip.
+Install a C++23 compiler, CMake 3.20+, Ninja, SDL3 3.2+, Wayland client library and scanner, pkg-config, Bash, curl, unzip and sha256sum.
 
 On Arch Linux install `sdl3` (plus build tools if missing):
 
@@ -15,6 +21,8 @@ sudo pacman -S --needed sdl3 wayland pkgconf gcc cmake ninja curl unzip
 ```
 
 ```sh
+git clone https://github.com/coshelok/wayland-gesture-recognition.git
+cd wayland-gesture-recognition
 bash scripts/setup_mediapipe.sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
@@ -22,9 +30,11 @@ cmake --build build
 ./build/wgr
 ```
 
+If you already cloned the repository, run the commands from its root and skip the first two lines. Use `./build/wgr --help` for all command-line options.
+
 The bootstrap extracts a pinned native MediaPipe library from the official Linux wheel, checks its SHA-256, downloads matching C API headers and the official model bundle. Python, pip, Bazel and ONNX are not needed at runtime or for this bootstrap. The prebuilt SDK targets Linux x86_64 with glibc 2.28+; system shared library dependencies may still be required.
 
-By default WGR selects the native camera mode with the most pixels, preferring the closest rate to 30 FPS (or `--fps`) at that resolution. If the camera lists no modes, SDL selects a native format. WGR converts the full frame to RGB24 at the captured dimensions without cropping or resizing. Resizing the preview only changes its display size. Explicit `--width` or `--height` overrides native mode and lets SDL scale the output. An omitted dimension in this mode defaults to 1280 wide or 720 high. Real processed FPS depends on camera, inference and preview speed. The resizable preview shows only camera and skeleton. Use `--width 640 --height 480` for lower capture cost, or `--width 1920 --height 1080` to request Full HD. Camera resolution does not necessarily change physical field of view. Actual RGB frame dimensions are reported at startup. Use `--stats` for terminal diagnostics and `--list-cameras` to enumerate devices. One hand is tracked by default; use `--hands 2` for two. Use `--camera-only` to skip inference, `--headless --stats --frames 300` to diagnose capture and inference without a window, or `--model PATH` for a custom compatible task bundle. Preview mirroring changes only display, not the landmarks sent to the application. Press Q or Escape to exit the preview.
+By default WGR selects the native camera mode with the most pixels, preferring the closest rate to 30 FPS (or `--fps`) at that resolution. If the camera lists no modes, SDL selects a native format. WGR converts the full frame to RGB24 at the captured dimensions without cropping or resizing. Resizing the preview only changes its display size. Explicit `--width` or `--height` overrides native mode and lets SDL scale the output. An omitted dimension in this mode defaults to 1280 wide or 720 high. Real processed FPS depends on camera, inference and preview speed. The resizable preview shows only camera and skeleton. Use `--width 640 --height 480` for lower capture cost, or `--width 1920 --height 1080` to request Full HD. Camera resolution does not necessarily change physical field of view. Actual RGB frame dimensions are reported at startup. Use `--stats` for terminal diagnostics and `--list-cameras` to enumerate devices. One hand is tracked by default; use `--hands 2` for two. Use `--camera-only` to skip inference, `--headless --stats --frames 300` to diagnose capture and inference without a window, or `--model PATH` for a custom compatible task bundle. Preview mirroring does not alter the raw landmarks used for pose recognition; `--no-mirror` also reverses the default horizontal desktop-motion convention. Press Q or Escape to exit the preview.
 
 ### Adaptive tracking
 
@@ -51,7 +61,7 @@ c++ -std=c++23 -O2 -Iinclude tests/tracking.cpp -o /tmp/wgr-tracking-test
 ./build/wgr --headless --gesture-updates
 ```
 
-Face an open palm toward the camera for 350 ms to arm. This sets the reference orientation for either hand. Close the same hand into a fist for 100 ms to grab. Move the fist to drag and open your hand for 60 ms to release. To stop, turn the closed fist so the back of your hand faces the camera. Movement pauses during the turn. Hold the reversed fist for 150 ms to disarm, then show your open palm to the camera to enable control again. Loss of tracking, a gap over 200 ms, or multiple hands disarms the engine. A single control hand is supported. By default events are logged only; window control must be explicitly enabled. Coordinates are normalized and unmirrored. Thresholds are preliminary and need camera testing. The gesture classifier prefers MediaPipe world landmarks and falls back to aspect-corrected image geometry.
+Face an open palm toward the camera for 350 ms to arm. This sets the reference orientation for either hand. Close the same hand into a fist for 100 ms to grab. Move the fist to drag and open your hand for 60 ms to release. To stop, turn the closed fist so the back of your hand faces the camera. Movement pauses during the turn. Hold the reversed fist for 150 ms to disarm, then show your open palm to the camera to enable control again. Loss of tracking, a gap over 200 ms, or multiple hands disarms the engine. A single control hand is supported. Without `--window-control`, gesture events cannot move the desktop. Logging is enabled by `--gestures` or `--gesture-updates` (and automatically in window-control mode). Coordinates are normalized and unmirrored. Thresholds are preliminary and need camera testing. The gesture classifier prefers MediaPipe world landmarks and falls back to aspect-corrected image geometry.
 
 ```sh
 c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
@@ -64,7 +74,7 @@ c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
 ./build/wgr --window-control
 ```
 
-This opt-in mode runs without a preview to avoid stealing focus. Focus a non-fullscreen window. Show your open palm to the camera to arm, steer the cursor over the window and close your fist to drag. Open your hand to release. Free cursor motion uses the native Wayland virtual pointer protocol; Hyprland decides window focus according to its configuration. During a grab, cursor and window move together through IPC; this is not a native button drag and does not change the cursor icon. Set Hyprland `input:follow_mouse` to `1` if you want focus to follow the cursor. WGR does not change compositor settings. Turning the back of the closed fist toward the camera or losing tracking cancels movement. Ctrl+C exits. No root or shell commands are needed; Wayland virtual pointer and compositor IPC must be available to the session user. The vendored protocol XML is from swaywm/wlr-protocols (MIT). Closing your fist over a focused tiled window makes it floating before the drag starts. Release or cancellation returns it to tiling. Windows that were already floating keep their original mode. Hyprland chooses the new tile position. The backend checks focus and window identity, stops on IPC error and does not automatically reacquire until the next grab. Use `--gain 3200` for twice the default pointer and window sensitivity (1600 logical pixels per camera frame width on both axes, before per-update limits). Movement is relative and horizontally mirrored by default; `--no-mirror` reverses that convention. Already applied movement is not undone on cancellation.
+This opt-in mode runs without a preview to avoid stealing focus. Focus a non-fullscreen window. Show your open palm to the camera to arm, steer the cursor over the window and close your fist to drag. Open your hand to release. Free cursor motion uses the native Wayland virtual pointer protocol; Hyprland decides window focus according to its configuration. During a grab, cursor and window move together through IPC; this is not a native button drag and does not change the cursor icon. Set Hyprland `input:follow_mouse` to `1` if you want focus to follow the cursor. WGR does not change compositor settings. Turning the back of the closed fist toward the camera or losing tracking cancels movement. Ctrl+C exits; graceful signal-driven cancellation and restoration after abrupt termination are not guaranteed yet. No root or external shell commands are needed for desktop control; Wayland virtual pointer and compositor IPC must be available to the session user. The vendored protocol XML is from swaywm/wlr-protocols (MIT). Closing your fist over a focused tiled window makes it floating before the drag starts. Release or cancellation attempts to return it to tiling. Windows that were already floating keep their original mode. Hyprland chooses the new tile position. The backend checks focus and window identity, stops on IPC error and does not automatically reacquire until the next grab. Use `--gain 3200` for twice the default pointer and window sensitivity (1600 logical pixels per camera frame width on both axes, before per-update limits). Movement is relative and horizontally mirrored by default; `--no-mirror` reverses that convention. Already applied movement is not undone on cancellation.
 
 Uses Hyprland's Unix socket and attempts Lua dispatch with explicit legacy-dispatch fallback. If IPC reports permission denied, run as the logged-in user and check `hyprctl version`, `hyprctl cursorpos` and socket permissions. Do not chmod the socket or run the application as root. Actual compositor compatibility and responsiveness remain to be tested. No KDE, GNOME or Sway backend yet.
 
