@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.45 — Pose implementation
+
+- Move the full hand pose classification into `pose.cpp` while retaining the small inline geometry helpers in `pose.hpp`. Preserve all calculations and public signatures.
+- Build the same implementation for the gesture tests and the application.
+
 ## 0.0.44 — Named tracking and motion limits
 
 - Name the adaptive inference intervals, smoothing parameters and hand matching limits.

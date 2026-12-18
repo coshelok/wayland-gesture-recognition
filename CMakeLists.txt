@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.44 LANGUAGES C CXX)
+project(WGR VERSION 0.0.45 LANGUAGES C CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -30,7 +30,7 @@ set_target_properties(mediapipe_native PROPERTIES
     IMPORTED_LOCATION "${MEDIAPIPE_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${MEDIAPIPE_ROOT}/include")
 
-add_executable(wgr src/main.cpp src/settings.cpp src/camera.cpp src/hand_landmarker.cpp
+add_executable(wgr src/main.cpp src/settings.cpp src/camera.cpp src/hand_landmarker.cpp src/pose.cpp
     src/hyprland.cpp src/hyprland_ipc.cpp src/hyprland_reply.cpp src/virtual_pointer.cpp
     "${POINTER_HEADER}" "${POINTER_CODE}")
 if(WGR_PREVIEW)
@@ -64,7 +64,7 @@ if(BUILD_TESTING)
     target_include_directories(wgr_tracking_test PRIVATE include)
     target_compile_features(wgr_tracking_test PRIVATE cxx_std_23)
     add_test(NAME tracking_logic COMMAND wgr_tracking_test)
-    add_executable(wgr_gesture_test tests/gestures.cpp)
+    add_executable(wgr_gesture_test tests/gestures.cpp src/pose.cpp)
     target_include_directories(wgr_gesture_test PRIVATE include)
     target_compile_features(wgr_gesture_test PRIVATE cxx_std_23)
     add_test(NAME gesture_logic COMMAND wgr_gesture_test)
