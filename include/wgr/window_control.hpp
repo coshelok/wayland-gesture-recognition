@@ -16,7 +16,7 @@ struct WindowTarget {
 class WindowBackend {
 public:
     virtual ~WindowBackend() = default;
-    // Capture only a focused floating window with the pointer inside it.
+    // Prepare the focused window under the pointer for dragging, floating it if needed.
     virtual std::optional<WindowTarget> focused_floating() = 0;
     virtual bool move(const WindowTarget&,int dx,int dy) = 0;
     virtual bool pointer(int dx,int dy) = 0;

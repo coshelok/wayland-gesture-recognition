@@ -85,7 +85,11 @@ std::optional<XY> parse_xy(std::string_view text) {
     in>>std::ws; if(!in.eof()) return {};
     return p;
 }
-struct WindowInfo {WindowTarget target; XY at,size;};
+struct WindowInfo {
+    WindowTarget target;
+    XY at, size;
+    bool floating;
+};
 std::optional<WindowInfo> parse_window(std::string_view text) {
     const auto first=trim(text.substr(0,text.find('\n')));
     if(!first.starts_with("Window ")) return {};
@@ -95,13 +99,18 @@ std::optional<WindowInfo> parse_window(std::string_view text) {
     if(address.empty() || address.size()>16 ||
        address.find_first_not_of("0123456789abcdefABCDEF")!=address.npos ||
        address.find_first_not_of('0')==address.npos) return {};
-    bool floating=false,normal=false;
+    std::optional<bool> floating;
+    bool normal=false;
     int pid=0;
     std::optional<XY> at,size;
     while(!text.empty()) {
         const auto n=text.find('\n');
         const auto line=trim(text.substr(0,n));
-        if(line=="floating: 1") floating=true;
+        if (line.starts_with("floating:")) {
+            const auto value = trim(line.substr(9));
+            if (floating.has_value() || (value != "0" && value != "1")) return {};
+            floating = value == "1";
+        }
         if(line=="fullscreen: 0") normal=true;
         if(line.starts_with("at:")) at=parse_xy(trim(line.substr(3)));
         if(line.starts_with("size:")) size=parse_xy(trim(line.substr(5)));
@@ -113,9 +122,9 @@ std::optional<WindowInfo> parse_window(std::string_view text) {
         if(n==text.npos) break;
         text.remove_prefix(n+1);
     }
-    if(!floating || !normal || pid<=0 || pid==getpid()) return {};
+    if(!floating.has_value() || !normal || pid<=0 || pid==getpid()) return {};
     if(!at || !size || size->x<=0 || size->y<=0) return {};
-    return WindowInfo{WindowTarget{"0x"+std::string(address),pid},*at,*size};
+    return WindowInfo{WindowTarget{"0x"+std::string(address),pid},*at,*size,*floating};
 }
 class Hyprland final : public WindowBackend {
 public:
@@ -125,14 +134,27 @@ public:
         const auto info=active();
         const auto cursor=position();
         if(!info || !cursor) {
-            std::cerr<<"WGR: no focused floating window. Check Hyprland input:follow_mouse=1.\n";
+            std::cerr<<"WGR: need a focused, non-fullscreen window and a valid cursor position.\n";
             return {};
         }
         if(cursor->x<info->at.x || cursor->y<info->at.y ||
            static_cast<long long>(cursor->x)>=static_cast<long long>(info->at.x)+info->size.x ||
            static_cast<long long>(cursor->y)>=static_cast<long long>(info->at.y)+info->size.y) {
-            std::cerr<<"WGR: place the cursor inside a focused floating window before grabbing.\n";
+            std::cerr<<"WGR: place the cursor inside the focused window before grabbing.\n";
             return {};
+        }
+        if (!info->floating) {
+            const auto selector = "address:" + info->target.address;
+            if (!dispatch("/dispatch setfloating " + selector,
+                          "/dispatch hl.dsp.window.float({window=\"" + selector + "\",action=\"enable\"})"))
+                return {};
+
+            // Floating can change the layout and transfer focus to a different window.
+            const auto updated = active();
+            if (!updated || updated->target != info->target || !updated->floating) {
+                std::cerr << "WGR: could not confirm the same focused window in floating mode.\n";
+                return {};
+            }
         }
         return info->target;
     }
@@ -142,7 +164,7 @@ public:
     bool move(const WindowTarget& target,int dx,int dy) override {
         const auto info=active();
         const auto p=position();
-        if(!info || info->target!=target || !p) return false;
+        if(!info || !info->floating || info->target!=target || !p) return false;
         const auto legacy="/dispatch movewindowpixel "+std::to_string(dx)+" "+std::to_string(dy)+",address:"+target.address;
         const auto lua="/dispatch hl.dsp.window.move({window=\"address:"+target.address+
             "\",x="+std::to_string(dx)+",y="+std::to_string(dy)+",relative=true})";

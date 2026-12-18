@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
         std::unique_ptr<wgr::WindowControl> control;
         if (backend) {
             gesture_log = true;
-            std::cout << "Window control enabled (Hyprland, floating windows only). Show your palm to the camera to arm. Close your fist to move a focused floating window, open to release, or turn the back of your fist toward the camera to stop. Ctrl+C to exit.\n";
+            std::cout << "Window control enabled (Hyprland). Show your palm to the camera to arm. Close your fist over the focused window to float and drag it. Open to release or turn the back of your fist toward the camera to stop. Ctrl+C to exit.\n";
         }
         SdlSession session(!headless);
         wgr::Camera camera(config);
