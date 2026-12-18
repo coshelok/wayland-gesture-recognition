@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.43 — Named gesture thresholds
+
+- Name the gesture hold durations, tracking timeout, hand identity and palm-facing thresholds.
+- Name the finger bend, reach and palm geometry thresholds. Preserve the existing values, comparisons and event order.
+
 ## 0.0.42 — Hyprland reply parsing
 
 - Separate reply parsing from window management. Give hexadecimal address validation a named function while preserving the original parsing rules.

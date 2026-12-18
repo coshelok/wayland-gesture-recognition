@@ -28,9 +28,15 @@ inline Point3 vector_from_to(Point3 from, Point3 to) {
 }
 
 inline FingerState classify_finger(Point3 wrist, Point3 base, Point3 joint, Point3 tip) {
+    constexpr float min_segment_length = 1e-5f;
+    constexpr float extended_bend_cosine = -0.75f;
+    constexpr float extended_reach_ratio = 1.15f;
+    constexpr float curled_bend_cosine = -0.35f;
+    constexpr float curled_reach_ratio = 1.02f;
+
     const float base_to_joint = distance_3d(base, joint);
     const float joint_to_tip = distance_3d(tip, joint);
-    if (base_to_joint < 1e-5f || joint_to_tip < 1e-5f) {
+    if (base_to_joint < min_segment_length || joint_to_tip < min_segment_length) {
         return FingerState::invalid;
     }
 
@@ -39,11 +45,11 @@ inline FingerState classify_finger(Point3 wrist, Point3 base, Point3 joint, Poin
     const Point3 to_tip = vector_from_to(joint, tip);
     const float dot = to_base.x * to_tip.x + to_base.y * to_tip.y + to_base.z * to_tip.z;
     const float bend_cosine = dot / (base_to_joint * joint_to_tip);
-    const float reach_ratio = distance_3d(tip, wrist) / std::max(distance_3d(base, wrist), 1e-5f);
-    if (bend_cosine < -0.75f && reach_ratio > 1.15f) {
+    const float reach_ratio = distance_3d(tip, wrist) / std::max(distance_3d(base, wrist), min_segment_length);
+    if (bend_cosine < extended_bend_cosine && reach_ratio > extended_reach_ratio) {
         return FingerState::extended;
     }
-    if (bend_cosine > -0.35f || reach_ratio < 1.02f) {
+    if (bend_cosine > curled_bend_cosine || reach_ratio < curled_reach_ratio) {
         return FingerState::curled;
     }
     return FingerState::uncertain;
@@ -62,6 +68,10 @@ inline Point3 palm_normal(Point3 wrist, Point3 index_base, Point3 little_base) {
 }
 
 inline Pose classify(const Hand& hand, float aspect) {
+    constexpr float min_palm_width = 1e-5f;
+    constexpr float min_relative_normal_length = 1e-4f;
+    constexpr float open_palm_spread = 0.45f; // relative to palm width
+
     if (!std::isfinite(aspect) || aspect <= 0) {
         return {};
     }
@@ -82,7 +92,7 @@ inline Pose classify(const Hand& hand, float aspect) {
     const Point3 index_base = points[5];
     const Point3 little_base = points[17];
     const float palm_width = distance_3d(index_base, little_base);
-    if (palm_width < 1e-5f || !std::isfinite(palm_width)) {
+    if (palm_width < min_palm_width || !std::isfinite(palm_width)) {
         return {};
     }
 
@@ -104,7 +114,7 @@ inline Pose classify(const Hand& hand, float aspect) {
 
     const Point3 normal = palm_normal(wrist, index_base, little_base);
     const float normal_length = std::hypot(normal.x, normal.y, normal.z);
-    if (!std::isfinite(normal_length) || normal_length < 1e-4f * palm_width * palm_width) {
+    if (!std::isfinite(normal_length) || normal_length < min_relative_normal_length * palm_width * palm_width) {
         return {};
     }
 
@@ -131,7 +141,7 @@ inline Pose classify(const Hand& hand, float aspect) {
     // acceptable while holding, so a noisy landmark won't release the window.
     return {
         .valid = true,
-        .open = extended_fingers == 4 && spread > 0.45f,
+        .open = extended_fingers == 4 && spread > open_palm_spread,
         .fist = curled_fingers == 4,
         .holding = curled_fingers >= 3 && extended_fingers == 0,
         .x = x,

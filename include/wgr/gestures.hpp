@@ -54,7 +54,7 @@ public:
     template <class Emit>
     void observe(const std::vector<Hand>& hands, float aspect, std::int64_t timestamp_ms, Emit&& emit) {
         if (last_observation_ms_ >= 0 &&
-            (timestamp_ms <= last_observation_ms_ || timestamp_ms - last_observation_ms_ > 200)) {
+            (timestamp_ms <= last_observation_ms_ || timestamp_ms - last_observation_ms_ > tracking_timeout_ms)) {
             cancel(timestamp_ms, emit);
         }
         last_observation_ms_ = timestamp_ms;
@@ -99,7 +99,7 @@ public:
     }
 
     template <class Emit> void tick(std::int64_t timestamp_ms, Emit&& emit) {
-        if (last_observation_ms_ >= 0 && timestamp_ms - last_observation_ms_ > 200 &&
+        if (last_observation_ms_ >= 0 && timestamp_ms - last_observation_ms_ > tracking_timeout_ms &&
             (has_previous_hand_ || armed_)) {
             cancel(timestamp_ms, emit);
         }
@@ -123,24 +123,40 @@ public:
     }
 
 private:
+    // Hold durations and tracking timeout, in milliseconds.
+    static constexpr int activation_hold_ms = 350;
+    static constexpr int grab_hold_ms = 100;
+    static constexpr int release_hold_ms = 60;
+    static constexpr int turn_hold_ms = 150;
+    static constexpr int tracking_timeout_ms = 200;
+
+    // Wrist jump is measured in normalized image coordinates.
+    static constexpr float max_wrist_jump = 0.25f;
+    static constexpr float reliable_label_score = 0.8f;
+
+    // Facing is the Z component of a unit palm normal, relative to activation.
+    static constexpr float front_facing_threshold = 0.4f;
+    static constexpr float back_facing_threshold = -0.4f;
+    static constexpr float pause_facing_threshold = 0.25f;
+
     bool hand_changed(const Hand& hand) const {
         if (!has_previous_hand_) {
             return false;
         }
         const Point3 wrist = hand.landmarks[0];
-        if (std::hypot(wrist.x - wrist_.x, wrist.y - wrist_.y) > 0.25f) {
+        if (std::hypot(wrist.x - wrist_.x, wrist.y - wrist_.y) > max_wrist_jump) {
             return true;
         }
 
         // Ignore a left/right label change unless both readings are reliable.
-        const bool previous_reliable = !handedness_.empty() && handedness_score_ > 0.8f;
-        const bool current_reliable = !hand.handedness.empty() && hand.handedness_score > 0.8f;
+        const bool previous_reliable = !handedness_.empty() && handedness_score_ > reliable_label_score;
+        const bool current_reliable = !hand.handedness.empty() && hand.handedness_score > reliable_label_score;
         return previous_reliable && current_reliable && handedness_ != hand.handedness;
     }
 
     void update_activation(const Pose& pose, std::int64_t timestamp_ms, auto& emit) {
-        const bool palm_visible = pose.open && std::abs(pose.normal_z) >= 0.4f;
-        if (!held(palm_visible, activation_started_ms_, timestamp_ms, 350)) {
+        const bool palm_visible = pose.open && std::abs(pose.normal_z) >= front_facing_threshold;
+        if (!held(palm_visible, activation_started_ms_, timestamp_ms, activation_hold_ms)) {
             return;
         }
 
@@ -155,8 +171,8 @@ private:
     bool handle_turn(const Pose& pose, std::int64_t timestamp_ms, auto& emit) {
         const float facing = pose.normal_z * palm_sign_;
         const bool continuing_turn = turn_started_ms_ >= 0 && pose.holding;
-        const bool turned = facing <= -0.4f && (pose.fist || continuing_turn);
-        if (held(turned, turn_started_ms_, timestamp_ms, 150)) {
+        const bool turned = facing <= back_facing_threshold && (pose.fist || continuing_turn);
+        if (held(turned, turn_started_ms_, timestamp_ms, turn_hold_ms)) {
             if (grabbing_) {
                 emit(grab_event(Phase::cancel, timestamp_ms, last_pose_));
             }
@@ -170,7 +186,7 @@ private:
         }
 
         // Freeze movement as soon as the fist turns sideways.
-        if (pose.holding && facing < 0.25f) {
+        if (pose.holding && facing < pause_facing_threshold) {
             release_started_ms_ = -1;
             grab_started_ms_ = -1;
             return true;
@@ -179,7 +195,7 @@ private:
     }
 
     void update_pointer(const Pose& pose, std::int64_t timestamp_ms, auto& emit) {
-        if (held(pose.fist, grab_started_ms_, timestamp_ms, 100)) {
+        if (held(pose.fist, grab_started_ms_, timestamp_ms, grab_hold_ms)) {
             grabbing_ = true;
             grab_started_ms_ = -1;
             origin_x_ = pose.x;
@@ -192,7 +208,7 @@ private:
     }
 
     void update_grab(const Pose& pose, std::int64_t timestamp_ms, auto& emit) {
-        if (held(!pose.holding, release_started_ms_, timestamp_ms, 60)) {
+        if (held(!pose.holding, release_started_ms_, timestamp_ms, release_hold_ms)) {
             emit(grab_event(Phase::end, timestamp_ms, pose));
             grabbing_ = false;
             release_started_ms_ = -1;
