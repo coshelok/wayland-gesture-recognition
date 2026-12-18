@@ -24,6 +24,7 @@ public:
     // Nonblocking. Discards queued stale frames instead of accumulating latency.
     bool read();
     RgbFrame frame() const;
+    std::uint64_t conversion_drops() const { return conversion_drops_; }
     SDL_CameraID id() const { return id_; }
     int permission() const;
     bool format(SDL_CameraSpec& spec) const;
@@ -33,6 +34,8 @@ private:
     SDL_CameraID id_{};
     SDL_Camera* camera_ = nullptr;
     SDL_Surface* frame_ = nullptr;
+    std::uint64_t conversion_drops_ = 0;
+    Uint64 next_warning_ms_ = 0;
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgb_{nullptr, &SDL_DestroySurface};
     void release_frame();
 };

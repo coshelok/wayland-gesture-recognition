@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
             if (!camera.read()) {
                 gestures.tick(now_ms(),emit);
                 if (Clock::now()-last_frame > std::chrono::seconds(10))
-                    throw std::runtime_error("No camera frames for 10 seconds. Check permissions/device.");
+                    throw std::runtime_error("No usable camera frames for 10 seconds. Check camera access and format.");
                 SDL_Delay(3);
                 continue;
             }
@@ -219,6 +219,7 @@ int main(int argc, char** argv) {
                 if (stats) std::cout << std::fixed << std::setprecision(1)
                     << "Camera FPS: " << frames/elapsed << " | Inference FPS: " << detections/elapsed
                     << " | Hands: " << hands.size()
+                    << " | Conversion drops (total): " << camera.conversion_drops()
                     << " | Mean detection: " << (detections ? sum_ms/detections : 0.0) << " ms\n";
                 interval = now;
                 frames = 0; detections = 0; sum_ms = 0;

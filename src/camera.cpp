@@ -112,8 +112,19 @@ bool Camera::read() {
         }
         if (!SDL_ConvertPixelsAndColorspace(frame_->w, frame_->h, frame_->format,
                 SDL_GetSurfaceColorspace(frame_), 0, frame_->pixels, frame_->pitch,
-                rgb_->format, SDL_COLORSPACE_SRGB, 0, rgb_->pixels, rgb_->pitch))
-            throw std::runtime_error(std::string("Convert camera frame: ") + SDL_GetError());
+                rgb_->format, SDL_COLORSPACE_SRGB, 0, rgb_->pixels, rgb_->pitch)) {
+            // A damaged packet can leave the RGB buffer partially written.
+            // Treat it like a missing frame so the tracking timeout still runs.
+            ++conversion_drops_;
+            const auto now = SDL_GetTicks();
+            if (now >= next_warning_ms_) {
+                std::cerr << "WGR: skipping camera frame (" << SDL_GetPixelFormatName(frame_->format)
+                          << "): " << SDL_GetError() << '\n';
+                next_warning_ms_ = now + 5000;
+            }
+            release_frame();
+            return false;
+        }
     }
     return true;
 }
