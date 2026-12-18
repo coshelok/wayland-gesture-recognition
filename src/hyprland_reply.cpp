@@ -95,4 +95,18 @@ std::optional<WindowInfo> parse_window(std::string_view text) {
     }
     return WindowInfo{WindowTarget{"0x" + std::string(*address), pid}, *at, *size, *floating};
 }
+
+std::optional<WindowInfo> parse_cursor_and_window(std::string_view reply, XY& cursor) {
+    constexpr std::string_view separator = "\n\n\n";
+    const auto split = reply.find(separator);
+    if (split == reply.npos) {
+        return {};
+    }
+    const auto position = parse_xy(trim(reply.substr(0, split)));
+    if (!position) {
+        return {};
+    }
+    cursor = *position;
+    return parse_window(reply.substr(split + separator.size()));
+}
 } // namespace wgr::hyprland_reply

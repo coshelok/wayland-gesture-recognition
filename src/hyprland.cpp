@@ -28,15 +28,15 @@ public:
             std::cerr << "WGR: virtual pointer sync failed\n";
             return {};
         }
-        const auto info = active();
-        const auto cursor = position();
-        if (!info || !cursor) {
+        XY cursor;
+        const auto info = active_with_cursor(cursor);
+        if (!info) {
             std::cerr << "WGR: need a focused, non-fullscreen window and a valid cursor position.\n";
             return {};
         }
-        if (cursor->x < info->at.x || cursor->y < info->at.y ||
-            static_cast<long long>(cursor->x) >= static_cast<long long>(info->at.x) + info->size.x ||
-            static_cast<long long>(cursor->y) >= static_cast<long long>(info->at.y) + info->size.y) {
+        if (cursor.x < info->at.x || cursor.y < info->at.y ||
+            static_cast<long long>(cursor.x) >= static_cast<long long>(info->at.x) + info->size.x ||
+            static_cast<long long>(cursor.y) >= static_cast<long long>(info->at.y) + info->size.y) {
             std::cerr << "WGR: place the cursor inside the focused window before grabbing.\n";
             return {};
         }
@@ -76,9 +76,9 @@ public:
     bool pointer(int dx, int dy) override { return pointer_.move(dx, dy); }
 
     bool move(const WindowTarget& target, int dx, int dy) override {
-        const auto info = active();
-        const auto cursor = position();
-        if (!info || !info->floating || info->target != target || !cursor) {
+        XY cursor;
+        const auto info = active_with_cursor(cursor);
+        if (!info || !info->floating || info->target != target) {
             return false;
         }
         const auto legacy = "/dispatch movewindowpixel " + std::to_string(dx) + " " +
@@ -89,12 +89,13 @@ public:
             return false;
         }
         // Move the real pointer by the same displacement as the window.
-        return warp(*cursor, dx, dy);
+        return warp(cursor, dx, dy);
     }
 
 private:
     enum class Mode { unknown, lua, legacy };
     Mode mode_ = Mode::unknown;
+    bool batch_queries_ = true;
     std::string path_;
     VirtualPointer pointer_;
     std::optional<WindowTarget> temporary_float_;
@@ -139,9 +140,28 @@ private:
         return reply ? parse_window(*reply) : std::nullopt;
     }
 
-    std::optional<XY> position() {
+    std::optional<WindowInfo> active_with_cursor(XY& cursor) {
+        // Read both values in one round trip. Put the fixed-format coordinates
+        // first so text in a window title cannot be mistaken for the cursor.
+        if (batch_queries_) {
+            const auto reply = hyprland_request(path_, "[[BATCH]]/cursorpos;/activewindow");
+            if (!reply) {
+                return {};
+            }
+            if (trim(*reply) != "unknown request") {
+                return hyprland_reply::parse_cursor_and_window(*reply, cursor);
+            }
+            batch_queries_ = false;
+        }
+
+        const auto info = active();
         const auto reply = hyprland_request(path_, "/cursorpos");
-        return reply ? parse_xy(trim(*reply)) : std::nullopt;
+        const auto position = reply ? parse_xy(trim(*reply)) : std::nullopt;
+        if (!position) {
+            return {};
+        }
+        cursor = *position;
+        return info;
     }
 
     bool warp(XY cursor, int dx, int dy) {

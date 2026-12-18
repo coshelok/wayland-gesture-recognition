@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.46 — Window drag performance
+
+- Read the cursor position and focused window in one Hyprland request at grab start and during movement. Verify the window before each move and wait for success before moving the cursor.
+- Show average desktop control time per processed frame with `--window-control --stats`. Keep detector timing separate.
+
 ## 0.0.45 — Pose implementation
 
 - Move the full hand pose classification into `pose.cpp` while retaining the small inline geometry helpers in `pose.hpp`. Preserve all calculations and public signatures.

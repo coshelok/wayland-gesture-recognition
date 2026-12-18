@@ -29,6 +29,15 @@ int main() {
         require(!parse_xy("1 2") && !parse_xy("1,2junk") && !parse_xy("999999999999,2"),
                 "reject malformed coordinates");
 
+        XY cursor;
+        const auto batch = parse_cursor_and_window("-50, 120\n\n\n" + window(), cursor);
+        require(batch && batch->target.address == "0xabc123" && cursor.x == -50 && cursor.y == 120,
+                "batched cursor and window");
+        require(!parse_cursor_and_window("1,2\n" + window(), cursor) &&
+                    !parse_cursor_and_window("bad\n\n\n" + window(), cursor) &&
+                    !parse_cursor_and_window("1,2\n\n\nInvalid window", cursor),
+                "reject incomplete or malformed batch replies");
+
         const auto tiled = parse_window(window());
         require(tiled && tiled->target.address == "0xabc123" && !tiled->floating &&
                     tiled->at.x == -10 && tiled->size.x == 640 && tiled->size.y == 480,

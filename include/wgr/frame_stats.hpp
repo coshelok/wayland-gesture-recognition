@@ -26,10 +26,14 @@ public:
         inference_time_ms_ += std::chrono::duration<double, std::milli>(elapsed).count();
     }
 
+    void record_control(Clock::duration elapsed) {
+        control_time_ms_ += std::chrono::duration<double, std::milli>(elapsed).count();
+    }
+
     std::int64_t total_frames() const { return total_frames_; }
 
     void print_if_due(std::ostream& out, Clock::time_point now, std::size_t hands,
-                      std::uint64_t conversion_drops) {
+                      std::uint64_t conversion_drops, bool window_control = false) {
         const double seconds = std::chrono::duration<double>(now - interval_start_).count();
         if (seconds < 1.0) {
             return;
@@ -42,12 +46,19 @@ public:
         out << std::fixed << std::setprecision(1) << "Camera FPS: " << interval_frames_ / seconds
             << " | Inference FPS: " << interval_inferences_ / seconds << " | Hands: " << hands
             << " | Conversion drops (total): " << conversion_drops << " | Mean detection: " << mean_ms
-            << " ms\n";
+            << " ms";
+        if (window_control) {
+            // Some frames produce multiple events, others none. Count their total cost per frame.
+            const double per_frame = interval_frames_ > 0 ? control_time_ms_ / interval_frames_ : 0.0;
+            out << " | Control/frame: " << per_frame << " ms";
+        }
+        out << '\n';
 
         interval_start_ = now;
         interval_frames_ = 0;
         interval_inferences_ = 0;
         inference_time_ms_ = 0.0;
+        control_time_ms_ = 0.0;
     }
 
     void print_summary(std::ostream& out, Clock::time_point now) const {
@@ -67,5 +78,6 @@ private:
     std::int64_t interval_frames_ = 0;
     std::int64_t interval_inferences_ = 0;
     double inference_time_ms_ = 0.0;
+    double control_time_ms_ = 0.0;
 };
 } // namespace wgr

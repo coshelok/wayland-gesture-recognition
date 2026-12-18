@@ -107,9 +107,11 @@ void run_camera(const wgr::Settings& settings, wgr::HandLandmarker* detector) {
     std::vector<wgr::Hand> hands;
     bool frame_format_known = false;
 
-    const auto emit_gesture = [&window_controller, &settings](const wgr::GestureEvent& event) {
+    const auto emit_gesture = [&window_controller, &settings, &stats](const wgr::GestureEvent& event) {
         if (window_controller) {
+            const auto control_start = Clock::now();
             window_controller->on_event(event);
+            stats.record_control(Clock::now() - control_start);
         }
         log_gesture(event, settings);
     };
@@ -179,7 +181,8 @@ void run_camera(const wgr::Settings& settings, wgr::HandLandmarker* detector) {
         stats.record_frame();
         const auto now = Clock::now();
         if (settings.stats) {
-            stats.print_if_due(std::cout, now, hands.size(), camera.conversion_drops());
+            stats.print_if_due(std::cout, now, hands.size(), camera.conversion_drops(),
+                               settings.window_control);
         }
         if (settings.frame_limit > 0 && stats.total_frames() >= settings.frame_limit) {
             gestures.cancel(elapsed_ms(start), emit_gesture);
