@@ -1,6 +1,6 @@
 # Architecture
 
-Proposed pipeline (0.0.5 uses SDL3 capture and native MediaPipe hand tracking):
+Proposed pipeline (0.0.6 uses SDL3 capture, adaptive MediaPipe inference and landmark filtering):
 
 ```mermaid
 flowchart TD
@@ -20,8 +20,8 @@ flowchart TD
 | Component | Responsibility |
 |---|---|
 | Capture | SDL3 RGB24 camera capture; discard stale queued frames |
-| Tracking | MediaPipe VIDEO mode: internal detection, ROI tracking, 21 normalized/world landmarks and handedness |
-| Motion | Palm-relative features, filtering, velocity and calibration |
+| Tracking | MediaPipe VIDEO mode; idle scheduling up to 10 Hz, full capture rate when a hand is visible |
+| Motion | Speed-adaptive EMA for image landmarks; palm-relative features and calibration planned |
 | Gestures | Idle, candidate, active, end and cancel transitions |
 | Router | Profiles, capability checks and action mapping |
 | Backends | Authorized input and compositor-specific operations |

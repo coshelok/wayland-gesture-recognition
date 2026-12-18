@@ -21,7 +21,10 @@ All milestones are proposed, not released.
 - Keep preview optional and remove diagnostic overlays.
 
 ## v0.0.6 — Motion filtering and adaptive rate
-- Add application-level smoothing and adaptive processing after profiling.
+- Add speed-adaptive normalized landmark smoothing and idle inference scheduling; benchmark on target hardware.
+
+## v0.0.7 — Gesture engine prototype
+- Implement initial pose and pinch state machines with loss cancellation and tests.
 
 ## v0.1 — Vision prototype
 - Capture timestamped camera frames.

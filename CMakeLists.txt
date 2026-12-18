@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.5 LANGUAGES CXX)
+project(WGR VERSION 0.0.6 LANGUAGES CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -34,6 +34,10 @@ target_compile_definitions(wgr PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(wgr_tracking_test tests/tracking.cpp)
+    target_include_directories(wgr_tracking_test PRIVATE include)
+    target_compile_features(wgr_tracking_test PRIVATE cxx_std_23)
+    add_test(NAME tracking_logic COMMAND wgr_tracking_test)
     add_test(NAME cli_help COMMAND wgr --help)
     add_test(NAME cli_invalid_camera COMMAND wgr --camera -1)
     set_tests_properties(cli_invalid_camera PROPERTIES WILL_FAIL TRUE)

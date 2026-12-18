@@ -1,5 +1,6 @@
 #include <wgr/camera.hpp>
 #include <wgr/hand_landmarker.hpp>
+#include <wgr/tracking.hpp>
 #if WGR_PREVIEW
 #include <wgr/preview.hpp>
 #endif
@@ -40,11 +41,11 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 }
 
 void usage() {
-    std::cout << "WGR 0.0.5 (SDL3 + MediaPipe)\n"
+    std::cout << "WGR 0.0.6 (SDL3 + MediaPipe)\n"
               << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N]\n"
               << "           [--hands 1|2] [--model PATH] [--headless] [--frames N]\n"
               << "           [--no-mirror] [--camera-only] [--stats]\n"
-              << "           [--list-cameras] [--self-test]\n";
+              << "           [--list-cameras] [--self-test] [--full-rate] [--raw]\n";
 }
 }
 
@@ -53,6 +54,7 @@ int main(int argc, char** argv) {
         wgr::CameraConfig config;
         bool mirror = true, headless = !WGR_PREVIEW, camera_only = false;
         bool self_test = false, stats = false, list = false;
+        bool adaptive = true, smooth = true;
         int frame_limit = 0, max_hands = 1;
         std::string model = WGR_DEFAULT_MODEL;
         for (int i=1; i<argc; ++i) {
@@ -62,6 +64,8 @@ int main(int argc, char** argv) {
             if (option == "--headless") { headless = true; continue; }
             if (option == "--camera-only") { camera_only = true; continue; }
             if (option == "--self-test") { self_test = true; continue; }
+            if (option == "--full-rate") { adaptive = false; continue; }
+            if (option == "--raw") { smooth = false; continue; }
             if (option == "--stats") { stats = true; continue; }
             if (option == "--list-cameras") { list = true; continue; }
             if (option == "--model" || option == "--hand-model") {
@@ -114,7 +118,10 @@ int main(int argc, char** argv) {
         const auto start = Clock::now();
         auto interval = start, last_frame = start;
         std::int64_t last_timestamp = -1;
-        int frames = 0, total = 0;
+        int frames = 0, total = 0, detections = 0, total_detections = 0;
+        wgr::TrackingRate rate(adaptive);
+        wgr::LandmarkFilter filter;
+        std::vector<wgr::Hand> hands;
         double sum_ms = 0.0;
         bool reported_format = false;
 
@@ -152,8 +159,14 @@ int main(int argc, char** argv) {
             const auto timestamp = std::max(last_timestamp + 1,
                 static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(before-start).count()));
             last_timestamp = timestamp;
-            const auto hands = detector ? detector->detect(frame, timestamp) : std::vector<wgr::Hand>{};
-            sum_ms += std::chrono::duration<double,std::milli>(Clock::now()-before).count();
+            if (detector && rate.due(timestamp)) {
+                const auto inference_start = Clock::now();
+                hands = detector->detect(frame, timestamp);
+                sum_ms += std::chrono::duration<double,std::milli>(Clock::now()-inference_start).count();
+                ++detections; ++total_detections;
+                rate.observed(timestamp, !hands.empty());
+                if (smooth) filter.update(hands, timestamp);
+            }
 
 #if WGR_PREVIEW
             if (!headless) {
@@ -166,15 +179,18 @@ int main(int argc, char** argv) {
             const auto elapsed = std::chrono::duration<double>(now-interval).count();
             if (elapsed >= 1.0) {
                 if (stats) std::cout << std::fixed << std::setprecision(1)
-                    << "FPS: " << frames/elapsed << " | Hands: " << hands.size()
-                    << " | Mean detection: " << sum_ms/frames << " ms\n";
+                    << "Camera FPS: " << frames/elapsed << " | Inference FPS: " << detections/elapsed
+                    << " | Hands: " << hands.size()
+                    << " | Mean detection: " << (detections ? sum_ms/detections : 0.0) << " ms\n";
                 interval = now;
-                frames = 0; sum_ms = 0;
+                frames = 0; detections = 0; sum_ms = 0;
             }
             if (frame_limit > 0 && total >= frame_limit) {
                 const double seconds = std::chrono::duration<double>(now-start).count();
                 std::cout << "Processed " << total << " frames | Average FPS: "
-                          << std::fixed << std::setprecision(1) << total/seconds << '\n';
+                          << std::fixed << std::setprecision(1) << total/seconds
+                          << " | Inference FPS: " << total_detections/seconds
+                          << " | Inferences: " << total_detections << '\n';
                 return 0;
             }
         }

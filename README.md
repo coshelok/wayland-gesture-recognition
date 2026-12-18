@@ -2,7 +2,7 @@
 
 Camera-based, touchless input for Wayland desktops, written in C++.
 
-> Status: 0.0.5 — SDL3 camera and preview, native MediaPipe tracking. Build and live validation pending. Wayland input is not implemented yet.
+> Status: 0.0.6 — adaptive inference and landmark smoothing. Build and live validation pending. Wayland input is not implemented yet.
 
 ## Build and run (Linux x86_64)
 
@@ -25,6 +25,24 @@ cmake --build build
 The bootstrap extracts a pinned native MediaPipe library from the official Linux wheel, checks its SHA-256, downloads matching C API headers and the official model bundle. Python, pip, Bazel and ONNX are not needed at runtime or for this bootstrap. The prebuilt SDK targets Linux x86_64 with glibc 2.28+; system shared library dependencies may still be required.
 
 The default camera request is 640x480 RGB24 at 30 FPS. SDL selects the closest supported camera rate and converts camera pixels to RGB24. Real processed FPS depends on camera, inference and preview speed. The preview shows only camera and skeleton. Use `--stats` for terminal diagnostics and `--list-cameras` to enumerate devices. One hand is tracked by default; use `--hands 2` for two. Use `--camera-only` to skip inference, `--headless --stats --frames 300` to diagnose capture and inference without a window, or `--model PATH` for a custom compatible task bundle. Preview mirroring changes only display, not the landmarks sent to the application. Press Q or Escape to exit the preview.
+
+### Adaptive tracking
+
+Camera capture still requests 30 FPS. With no detected hands, MediaPipe runs at up to 10 Hz (actual rate depends on frame timing); with a detected hand it runs on every received frame, with a 400 ms grace period after loss. This does not reduce the camera's physical frame rate. A speed-adaptive EMA smooths normalized landmarks, with wrist/handedness matching for up to two hands. The filter resets on loss or gaps over 200 ms; world landmarks remain raw. This is a lightweight heuristic, not persistent hand identity tracking.
+
+Use `--full-rate` to disable adaptive inference and `--raw` to disable landmark smoothing. `--stats` reports camera-loop throughput separately from actual inference calls per second. Compare using:
+
+```sh
+./build/wgr --headless --stats --frames 300
+./build/wgr --headless --stats --frames 300 --full-rate
+ctest --test-dir build --output-on-failure
+```
+
+The tracking logic can also be tested without SDL or MediaPipe:
+```sh
+c++ -std=c++23 -O2 -Iinclude tests/tracking.cpp -o /tmp/wgr-tracking-test
+/tmp/wgr-tracking-test
+```
 
 ### Lightweight build
 
