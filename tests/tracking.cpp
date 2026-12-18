@@ -19,7 +19,37 @@ wgr::Hand hand(float x, const char* handedness = "Left") {
     return sample_hand;
 }
 
+void test_nearby_hands() {
+    wgr::LandmarkFilter filter;
+    std::vector<wgr::Hand> hands{hand(0.20f, ""), hand(0.24f, "")};
+    filter.update(hands, 0);
+
+    // Both wrists are closer to 0.24. The second hand is the better match for it.
+    hands = {hand(0.23f, ""), hand(0.245f, "")};
+    filter.update(hands, 33);
+    require(hands[0].landmarks[0].x < 0.23f && hands[1].landmarks[0].x > 0.24f &&
+                hands[1].landmarks[0].x < 0.245f,
+            "choose the best pair of matches together");
+}
+
+void test_new_hand() {
+    wgr::LandmarkFilter filter;
+    std::vector<wgr::Hand> hands{hand(0.30f)};
+    filter.update(hands, 0);
+
+    hands = {hand(0.301f, "Right"), hand(0.32f)};
+    hands[1].has_world_landmarks = true;
+    hands[1].world_landmarks[0].x = 0.05f;
+    filter.update(hands, 33);
+    require(hands[0].landmarks[0].x == 0.301f, "a new right hand cannot inherit the left wrist");
+    require(hands[1].landmarks[0].x > 0.30f && hands[1].landmarks[0].x < 0.32f,
+            "the left hand keeps its history after changing index");
+    require(hands[1].world_landmarks[0].x == 0.05f, "world coordinates stay unchanged");
+}
+
 int main() {
+    test_nearby_hands();
+    test_new_hand();
     wgr::TrackingRate rate;
     require(rate.due(0), "first frame");
     rate.observed(0, false);

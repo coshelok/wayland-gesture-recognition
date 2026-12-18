@@ -36,7 +36,7 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 | [src/camera.cpp](../src/camera.cpp), [camera.hpp](../include/wgr/camera.hpp) | Select and open a webcam, discard stale frames and convert images to RGB24. |
 | [frame.hpp](../include/wgr/frame.hpp) | Shared image and point data types. |
 | [src/hand_landmarker.cpp](../src/hand_landmarker.cpp), [hand_landmarker.hpp](../include/wgr/hand_landmarker.hpp) | Wrap the native MediaPipe C API and return hand landmarks. |
-| [tracking.hpp](../include/wgr/tracking.hpp) | Adaptive inference scheduling and landmark smoothing. |
+| [tracking.hpp](../include/wgr/tracking.hpp) | `TrackingRate` schedules detector runs. `LandmarkFilter` matches hands across frames and smooths image landmarks for the preview. |
 | [pose.hpp](../include/wgr/pose.hpp) | Reads the landmarks of one hand in one frame to determine finger positions, palm orientation and pointer coordinates. |
 | [gestures.hpp](../include/wgr/gestures.hpp) | Tracks poses across frames, checks hold times and emits gesture events. |
 | [window_control.hpp](../include/wgr/window_control.hpp) | Translate gesture events into pointer and window movement; define the backend interface. |
@@ -64,6 +64,7 @@ You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memor
 - MediaPipe runs locally in VIDEO mode on the CPU. Input timestamps increase monotonically. Image landmarks are normalized; world landmarks are in meters.
 - Adaptive inference searches at up to 10 Hz when no hand is detected, runs on received frames while a hand is detected and keeps full-rate inference for 400 ms after loss. This does not change the physical camera rate.
 - Pose classification uses raw landmarks. The optional preview uses a speed-adaptive exponential moving average (EMA) to reduce jitter. Desktop motion is filtered independently.
+- MediaPipe can return two hands in a different order between frames. `match_hands()` compares wrist distances and reliable left/right labels to find the best pairing. Each previous hand can match only once. `smooth_hand()` uses that match to smooth the 21 image landmarks. A new hand starts with its measured coordinates.
 - Gesture events carry a gesture type, phase, timestamp and, when relevant, position, displacement and palm-facing value. Only one hand can control input.
 - The window controller is independent of the compositor implementation. The Hyprland backend currently uses the Wayland virtual pointer for free cursor movement and native Hyprland IPC for window dragging and cursor movement during a drag.
 - All desktop input is opt-in. The preview is disabled in window-control mode so it does not steal focus. There is no simulated mouse-button drag.

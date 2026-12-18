@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.37 — Preview hand tracking
+
+- Separate matching hands across frames from smoothing their image landmarks. Keep the existing matching thresholds and smoothing formula.
+- Test nearby wrists, a new hand entering the frame and preservation of world coordinates.
+
 ## 0.0.36 — Startup and camera loop
 
 - Separate startup mode selection from the camera loop. Move the detector self-test, camera format output and gesture logging into named functions.
