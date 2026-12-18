@@ -24,7 +24,10 @@ All milestones are proposed, not released.
 - Add speed-adaptive normalized landmark smoothing and idle inference scheduling; benchmark on target hardware.
 
 ## v0.0.7 — Gesture engine prototype
-- Implement initial pose and pinch state machines with loss cancellation and tests.
+- Implement initial pose and pinch state machines with loss cancellation and tests; tune on live camera.
+
+## v0.0.8 — Background lifecycle
+- Add graceful shutdown, user service and explicit input safety boundaries.
 
 ## v0.1 — Vision prototype
 - Capture timestamped camera frames.

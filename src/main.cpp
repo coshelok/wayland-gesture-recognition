@@ -1,6 +1,7 @@
 #include <wgr/camera.hpp>
 #include <wgr/hand_landmarker.hpp>
 #include <wgr/tracking.hpp>
+#include <wgr/gestures.hpp>
 #if WGR_PREVIEW
 #include <wgr/preview.hpp>
 #endif
@@ -41,11 +42,12 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 }
 
 void usage() {
-    std::cout << "WGR 0.0.6 (SDL3 + MediaPipe)\n"
+    std::cout << "WGR 0.0.7 (SDL3 + MediaPipe)\n"
               << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N]\n"
               << "           [--hands 1|2] [--model PATH] [--headless] [--frames N]\n"
               << "           [--no-mirror] [--camera-only] [--stats]\n"
-              << "           [--list-cameras] [--self-test] [--full-rate] [--raw]\n";
+              << "           [--list-cameras] [--self-test] [--full-rate] [--raw]\n"
+              << "           [--gestures] [--gesture-updates]\n";
 }
 }
 
@@ -55,6 +57,7 @@ int main(int argc, char** argv) {
         bool mirror = true, headless = !WGR_PREVIEW, camera_only = false;
         bool self_test = false, stats = false, list = false;
         bool adaptive = true, smooth = true;
+        bool gesture_log = false, gesture_updates = false;
         int frame_limit = 0, max_hands = 1;
         std::string model = WGR_DEFAULT_MODEL;
         for (int i=1; i<argc; ++i) {
@@ -66,6 +69,8 @@ int main(int argc, char** argv) {
             if (option == "--self-test") { self_test = true; continue; }
             if (option == "--full-rate") { adaptive = false; continue; }
             if (option == "--raw") { smooth = false; continue; }
+            if (option == "--gestures") { gesture_log = true; continue; }
+            if (option == "--gesture-updates") { gesture_log = gesture_updates = true; continue; }
             if (option == "--stats") { stats = true; continue; }
             if (option == "--list-cameras") { list = true; continue; }
             if (option == "--model" || option == "--hand-model") {
@@ -121,6 +126,16 @@ int main(int argc, char** argv) {
         int frames = 0, total = 0, detections = 0, total_detections = 0;
         wgr::TrackingRate rate(adaptive);
         wgr::LandmarkFilter filter;
+        wgr::GestureEngine gestures;
+        const auto now_ms = [&] { return static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-start).count()); };
+        const auto emit = [&](const wgr::GestureEvent& e) {
+            if (!gesture_log || (e.phase == wgr::Phase::update && !gesture_updates)) return;
+            std::cout << "Gesture: " << wgr::name(e.gesture) << ' ' << wgr::name(e.phase)
+                      << " @ " << e.timestamp_ms << " ms";
+            if (e.gesture == wgr::Gesture::pinch)
+                std::cout << " | x=" << e.x << " y=" << e.y << " dx=" << e.dx << " dy=" << e.dy;
+            std::cout << '\n';
+        };
         std::vector<wgr::Hand> hands;
         double sum_ms = 0.0;
         bool reported_format = false;
@@ -131,13 +146,18 @@ int main(int argc, char** argv) {
                 if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
                     (event.type == SDL_EVENT_KEY_DOWN &&
                      (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_Q)))
-                    return 0;
-                if (event.type == SDL_EVENT_CAMERA_DEVICE_REMOVED && event.cdevice.which == camera.id())
+                    { gestures.cancel(now_ms(),emit); return 0; }
+                if (event.type == SDL_EVENT_CAMERA_DEVICE_REMOVED && event.cdevice.which == camera.id()) {
+                    gestures.cancel(now_ms(),emit);
                     throw std::runtime_error("Camera disconnected");
+                }
             }
-            if (camera.permission() < 0)
+            if (camera.permission() < 0) {
+                gestures.cancel(now_ms(),emit);
                 throw std::runtime_error("Camera access denied");
+            }
             if (!camera.read()) {
+                gestures.tick(now_ms(),emit);
                 if (Clock::now()-last_frame > std::chrono::seconds(10))
                     throw std::runtime_error("No camera frames for 10 seconds. Check permissions/device.");
                 SDL_Delay(3);
@@ -165,6 +185,8 @@ int main(int argc, char** argv) {
                 sum_ms += std::chrono::duration<double,std::milli>(Clock::now()-inference_start).count();
                 ++detections; ++total_detections;
                 rate.observed(timestamp, !hands.empty());
+                // Gesture classification uses fresh, unsmoothed geometry. Preview smoothing is independent.
+                gestures.observe(hands,static_cast<float>(frame.width)/frame.height,timestamp,emit);
                 if (smooth) filter.update(hands, timestamp);
             }
 
@@ -186,6 +208,7 @@ int main(int argc, char** argv) {
                 frames = 0; detections = 0; sum_ms = 0;
             }
             if (frame_limit > 0 && total >= frame_limit) {
+                gestures.cancel(now_ms(),emit);
                 const double seconds = std::chrono::duration<double>(now-start).count();
                 std::cout << "Processed " << total << " frames | Average FPS: "
                           << std::fixed << std::setprecision(1) << total/seconds

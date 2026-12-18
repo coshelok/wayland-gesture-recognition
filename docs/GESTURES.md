@@ -17,3 +17,7 @@ Proposed defaults; bindings are configurable.
 Events carry a gesture identifier, monotonic timestamp, phase, confidence and normalized displacement or scale as applicable. A candidate requires sustained confidence before activation. Use hysteresis, a dead zone and cooldown to avoid repeated triggers. Tracking loss cancels active input; disarming releases held buttons. Workspace gestures must not silently become continuous if the backend supports only discrete actions.
 
 Thresholds, timing and gesture conflicts will be tuned using real recordings and automated landmark-sequence tests. Custom gestures and two-hand tracking are later milestones.
+
+## Implemented in 0.0.7
+
+Only diagnostic events, not OS actions. Open palm hold (350 ms) arms; fist hold (250 ms) disarms, and a fist immediately cancels an active pinch. Pinch starts at a thumb-index gap of at most 0.24 palm widths held for 80 ms and ends at at least 0.36 for 60 ms. Pinch update events report normalized unmirrored midpoint and displacement from the start. Loss, ambiguous multiple hands, a large wrist jump, confident handedness change or a gap over 200 ms cancels and disarms. The classifier uses four non-thumb fingers for open/fist geometry. Thresholds are provisional, not calibrated confidence estimates. Discrete arm/disarm use END (completed hold); forced disarm uses CANCEL. The preview remains unchanged.

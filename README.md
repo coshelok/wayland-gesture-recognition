@@ -2,7 +2,7 @@
 
 Camera-based, touchless input for Wayland desktops, written in C++.
 
-> Status: 0.0.6 — adaptive inference and landmark smoothing. Build and live validation pending. Wayland input is not implemented yet.
+> Status: 0.0.7 — initial gesture engine. Live gesture validation pending. Version 0.0.6 tested by the project owner. Wayland input is not implemented yet.
 
 ## Build and run (Linux x86_64)
 
@@ -42,6 +42,20 @@ The tracking logic can also be tested without SDL or MediaPipe:
 ```sh
 c++ -std=c++23 -O2 -Iinclude tests/tracking.cpp -o /tmp/wgr-tracking-test
 /tmp/wgr-tracking-test
+```
+
+### Gesture diagnostics
+
+```sh
+./build/wgr --gestures
+./build/wgr --headless --gesture-updates
+```
+
+Hold an open palm for 350 ms to arm. Touch the thumb and index finger for at least 80 ms to begin a pinch, move the hand, then separate the fingers to end it. Hold a fist for 250 ms to disarm; a fist also cancels an active pinch immediately. Loss of tracking, a gap over 200 ms, or multiple hands disarms the engine. A single control hand is supported. Events are logged only; no system input is sent. Coordinates are normalized and unmirrored. Thresholds are preliminary and need camera testing. The gesture classifier prefers MediaPipe world landmarks and falls back to aspect-corrected image geometry.
+
+```sh
+c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
+/tmp/wgr-gesture-test
 ```
 
 ### Lightweight build

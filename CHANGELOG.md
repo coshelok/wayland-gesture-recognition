@@ -1,12 +1,19 @@
 # Changelog
 
+## 0.0.7 — Gesture engine
+
+- Added geometric open-palm, fist and pinch recognition using existing MediaPipe landmarks.
+- Added arming, disarming, pinch begin/update/end/cancel, hysteresis and tracking-loss cancellation.
+- Added optional terminal gesture diagnostics and dependency-free gesture tests.
+- No new dependencies, no desktop input yet. Live gesture validation pending.
+
 ## 0.0.6 — Adaptive tracking
 
 - Keep the 30 FPS camera request; reduce no-hand inference to at most 10 Hz and restore full rate while hands are visible.
 - Add speed-adaptive normalized landmark smoothing, two-hand matching and loss/gap resets.
 - Add separate inference throughput diagnostics and `--full-rate` / `--raw` switches.
 - Add dependency-free C++ tracking tests.
-- Full application build and hardware benchmarking pending.
+- Application tested by the project owner; detailed performance measurements not reported.
 
 ## 0.0.5 — Minimal camera pipeline
 
