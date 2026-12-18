@@ -20,84 +20,113 @@ Hand sample(int type) {
     if(type==1) for(int i:{4,8,12})h.landmarks[i]={0.5f,0.2f,0};
     return h;
 }
-int main() {
-    const auto open=sample(0), grab=sample(1), fist=sample(2);
-    require(classify(open,1).open,"open geometry");
-    require(classify(grab,1).gathered && !classify(grab,1).open,"grab geometry");
-    require(classify(fist,1).fist && !classify(fist,1).gathered && !classify(fist,1).holding,"fist geometry");
-    auto five=grab;
-    five.landmarks[16]=five.landmarks[20]=five.landmarks[4];
-    require(!classify(five,1).gathered && !classify(five,1).holding,"five-finger gather rejected");
-    auto near=grab; near.landmarks[4].x+=0.11f;
-    require(!classify(near,1).gathered && classify(near,1).holding,"grab hysteresis");
-    // A relaxed hand can keep both outer fingers apart from the tripod
-    // without fully straightening either of them.
-    auto relaxed = grab;
-    relaxed.landmarks[16] = {0.64f, 0.34f, 0};
-    relaxed.landmarks[20] = {0.74f, 0.34f, 0};
-    require(classify(relaxed, 1).gathered, "bent outer fingers away from tripod");
-    auto tripod = relaxed;
-    tripod.has_world_landmarks = true;
-    tripod.world_landmarks = relaxed.landmarks;
-    tripod.world_landmarks[8].x -= 0.055f;
-    tripod.world_landmarks[12].x += 0.055f;
-    tripod.world_landmarks[4].z = 0.035f;
-    require(classify(tripod, 1.77f).gathered, "thumb touching two adjacent fingertips in 3D");
-    auto world=grab; world.world_landmarks=grab.landmarks; world.has_world_landmarks=true;
-    for(auto& p:world.world_landmarks) {const auto x=p.x;p.x=-2*p.y;p.y=2*x;p.z*=2;}
-    require(classify(world,1.77f).gathered,"world pose rotation and scale");
-    auto two=open; two.landmarks[4]=two.landmarks[8];
-    require(!classify(two,1).gathered,"two-finger pinch ignored");
-    require(!classify(Hand{},1).valid,"invalid geometry");
+Hand flipped(Hand hand) {
+    for (auto& point : hand.landmarks) point.x = 1 - point.x;
+    return hand;
+}
+
+void test_controls(Hand open, Hand fist, bool world) {
     GestureEngine engine;
     std::vector<GestureEvent> events;
-    auto emit=[&](GestureEvent e){events.push_back(e);};
-    auto frame=[&](const Hand& h,int t){engine.observe({h},1,t,emit);};
-    auto arm=[&](int t){for(int i=0;i<=400;i+=100)frame(open,t+i);};
-    frame(grab,0); frame(grab,100);
-    require(events.empty(),"unarmed grab ignored");
+    auto emit = [&](GestureEvent e) { events.push_back(e); };
+    auto frame = [&](Hand h, int ms) {
+        if (world) {
+            h.has_world_landmarks = true;
+            h.world_landmarks = h.landmarks;
+        }
+        engine.observe({h}, world ? 1.77f : 1.0f, ms, emit);
+    };
+    auto arm = [&](int start) {
+        for (int i = 0; i <= 400; i += 100) frame(open, start + i);
+        require(engine.armed() && events.back().gesture == Gesture::arm, "arm with open palm");
+    };
+    auto back = flipped(fist);
+    frame(fist, 0);
+    frame(fist, 100);
+    require(events.empty(), "unarmed fist ignored");
     arm(200);
-    require(engine.armed() && events.size()==1 && events.back().gesture==Gesture::arm,"arm hold");
-    frame(grab,650); frame(grab,690); frame(grab,750);
-    require(events.back().phase==Phase::begin && events.back().gesture==Gesture::grab,"grab begin");
-    auto moved=grab;
-    for(auto& p:moved.landmarks)p.x+=0.05f;
-    frame(moved,780);
-    require(events.back().phase==Phase::update && events.back().dx>0.049f,"grab displacement");
-    frame(five,800); frame(five,830); frame(five,860);
-    require(events.back().phase==Phase::end && events.back().gesture==Gesture::grab,"grab end");
-    frame(grab,900); frame(grab,1000);
-    engine.observe({},1,1020,emit);
-    require(!engine.armed() && events[events.size()-2].phase==Phase::cancel &&
-        events.back().gesture==Gesture::disarm,"loss cancellation");
-    arm(1100); frame(grab,1550); frame(grab,1650);
-    frame(fist,1660);
-    require(events.back().gesture==Gesture::grab && events.back().phase==Phase::cancel,"fist cancels grab");
-    frame(fist,1760); frame(fist,1860); frame(fist,1910);
-    require(!engine.armed() && events.back().gesture==Gesture::disarm,"fist disarm");
-    arm(2000); engine.tick(2601,emit);
-    require(!engine.armed(),"timeout disarm");
-    arm(2700); engine.observe({open,open},1,3150,emit);
-    require(!engine.armed(),"ambiguous hands disarm");
-    arm(3200);
-    frame(tripod, 3650);
-    frame(near, 3683);
-    frame(tripod, 3716);
-    require(events.back().gesture == Gesture::arm, "short hold ignored");
-    frame(tripod, 3750);
+    frame(fist, 650);
+    frame(fist, 749);
+    require(events.size() == 1, "wait for closed fist");
+    frame(fist, 750);
     require(events.back().gesture == Gesture::grab && events.back().phase == Phase::begin,
-            "small tracking fluctuation during grab onset");
-    frame(fist, 3783);
-    require(events.back().phase == Phase::cancel, "fist still cancels relaxed grab");
-    const auto after_cancel = events.size();
-    frame(tripod, 3800);
-    frame(near, 3900);
-    frame(near, 4000);
-    require(events.size() == after_cancel + 1 && events.back().gesture == Gesture::pointer,
-            "sustained loose hold returns to pointing");
-    frame(tripod, 4033);
-    frame(open, 4066);
-    frame(tripod, 4133);
-    require(events.back().gesture == Gesture::pointer, "open hand resets pending grab");
-    std::cout<<"gesture tests passed\n";
+            "grab with fist");
+    auto moved = fist;
+    for (auto& point : moved.landmarks) point.x += 0.05f;
+    frame(moved, 790);
+    frame(moved, 950);
+    frame(moved, 1100);
+    require(engine.armed() && events.back().phase == Phase::update && events.back().dx > 0.049f,
+            "sustained fist drags without disarming");
+
+    auto sideways = fist;
+    for (auto& point : sideways.landmarks) {
+        point.z = point.x - 0.5f;
+        point.x = 0.5f;
+    }
+    const auto before_turn = events.size();
+    frame(sideways, 1140);
+    frame(back, 1190);
+    frame(back, 1300);
+    require(engine.armed() && events.size() == before_turn, "pause immediately during turn");
+    frame(fist, 1320);
+    require(events.back().phase == Phase::update && events.size() == before_turn + 1,
+            "brief turn resumes drag");
+    frame(open, 1350);
+    frame(open, 1410);
+    require(events.back().gesture == Gesture::grab && events.back().phase == Phase::end,
+            "opening hand releases");
+    frame(open, 1450);
+    require(events.back().gesture == Gesture::pointer, "pointer resumes after release");
+
+    frame(back, 1500);
+    frame(back, 1650);
+    require(!engine.armed() && events.back().gesture == Gesture::disarm &&
+            events.back().phase == Phase::end && events[events.size()-2].gesture == Gesture::pointer,
+            "back-facing fist stops free pointer without grabbing");
+    arm(1700);
+    frame(fist, 2150);
+    frame(fist, 2250);
+    frame(back, 2300);
+    frame(back, 2450);
+    require(!engine.armed() && events.back().gesture == Gesture::disarm &&
+            events[events.size()-2].gesture == Gesture::grab && events[events.size()-2].phase == Phase::cancel,
+            "back-facing fist cancels drag and disarms");
+    const auto stopped = events.size();
+    frame(fist, 2500);
+    frame(open, 2600);
+    frame(open, 2750);
+    require(events.size() == stopped, "stop persists until open palm hold");
+    frame(fist, 2780);
+    arm(2800);
+    frame(fist, 3250);
+    frame(fist, 3350);
+    engine.observe({}, 1, 3380, emit);
+    require(!engine.armed() && events[events.size()-2].phase == Phase::cancel &&
+            events.back().gesture == Gesture::disarm, "tracking loss cancels drag");
+    arm(3400);
+    engine.tick(4001, emit);
+    require(!engine.armed(), "timeout disarm");
+    arm(4100);
+    engine.observe({open,open}, 1, 4550, emit);
+    require(!engine.armed(), "ambiguous hands disarm");
+}
+
+int main() {
+    const auto open = sample(0), tripod = sample(1), fist = sample(2);
+    require(classify(open, 1).open, "open geometry");
+    require(classify(fist, 1).fist, "fist geometry");
+    require(!classify(tripod, 1).fist && !classify(tripod, 1).holding, "old grab ignored");
+    require(!classify(Hand{}, 1).valid, "invalid geometry");
+    auto rotated = fist;
+    for (auto& p : rotated.landmarks) {
+        const float x = p.x;
+        p.x = -p.y;
+        p.y = x;
+    }
+    require(classify(rotated, 1).normal_z * classify(fist, 1).normal_z > 0.99f,
+            "in-plane rotation preserves facing");
+    test_controls(open, fist, false);
+    test_controls(flipped(open), flipped(fist), true);
+    std::cout << "gesture tests passed\n";
 }

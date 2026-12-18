@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
         std::unique_ptr<wgr::WindowControl> control;
         if (backend) {
             gesture_log = true;
-            std::cout << "Window control enabled (Hyprland, floating windows only). Arm with open palm, move the cursor, join thumb, index and middle fingertips with ring or little fingertip separate over a focused floating window to grab. Ctrl+C to exit.\n";
+            std::cout << "Window control enabled (Hyprland, floating windows only). Show your palm to the camera to arm. Close your fist to move a focused floating window, open to release, or turn the back of your fist toward the camera to stop. Ctrl+C to exit.\n";
         }
         SdlSession session(!headless);
         wgr::Camera camera(config);
@@ -146,7 +146,7 @@ int main(int argc, char** argv) {
             std::cout << "Gesture: " << wgr::name(e.gesture) << ' ' << wgr::name(e.phase)
                       << " @ " << e.timestamp_ms << " ms";
             if (e.gesture == wgr::Gesture::grab)
-                std::cout << " | x=" << e.x << " y=" << e.y << " dx=" << e.dx << " dy=" << e.dy << " spread=" << e.grab_ratio;
+                std::cout << " | x=" << e.x << " y=" << e.y << " dx=" << e.dx << " dy=" << e.dy << " facing=" << e.facing;
             std::cout << '\n';
         };
         std::vector<wgr::Hand> hands;
