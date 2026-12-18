@@ -21,3 +21,7 @@ Thresholds, timing and gesture conflicts will be tuned using real recordings and
 ## Implemented in 0.0.7
 
 Only diagnostic events, not OS actions. Open palm hold (350 ms) arms; fist hold (250 ms) disarms, and a fist immediately cancels an active pinch. Pinch starts at a thumb-index gap of at most 0.24 palm widths held for 80 ms and ends at at least 0.36 for 60 ms. Pinch update events report normalized unmirrored midpoint and displacement from the start. Loss, ambiguous multiple hands, a large wrist jump, confident handedness change or a gap over 200 ms cancels and disarms. The classifier uses four non-thumb fingers for open/fist geometry. Thresholds are provisional, not calibrated confidence estimates. Discrete arm/disarm use END (completed hold); forced disarm uses CANCEL. The preview remains unchanged.
+
+## Implemented in 0.0.8
+
+Explicit `--window-control` maps a pinch to relative movement of the focused floating Hyprland window. Release or cancellation stops movement, without undoing completed movement. Target changes and IPC failures stop the current drag. Tiling, resize, workspace switching and pointer injection remain unimplemented.

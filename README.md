@@ -2,7 +2,7 @@
 
 Camera-based, touchless input for Wayland desktops, written in C++.
 
-> Status: 0.0.7 — initial gesture engine. Live gesture validation pending. Version 0.0.6 tested by the project owner. Wayland input is not implemented yet.
+> Status: 0.0.8 — experimental Hyprland floating-window control. Live validation pending. Other compositors are not supported for window control yet.
 
 ## Build and run (Linux x86_64)
 
@@ -51,12 +51,22 @@ c++ -std=c++23 -O2 -Iinclude tests/tracking.cpp -o /tmp/wgr-tracking-test
 ./build/wgr --headless --gesture-updates
 ```
 
-Hold an open palm for 350 ms to arm. Touch the thumb and index finger for at least 80 ms to begin a pinch, move the hand, then separate the fingers to end it. Hold a fist for 250 ms to disarm; a fist also cancels an active pinch immediately. Loss of tracking, a gap over 200 ms, or multiple hands disarms the engine. A single control hand is supported. Events are logged only; no system input is sent. Coordinates are normalized and unmirrored. Thresholds are preliminary and need camera testing. The gesture classifier prefers MediaPipe world landmarks and falls back to aspect-corrected image geometry.
+Hold an open palm for 350 ms to arm. Touch the thumb and index finger for at least 80 ms to begin a pinch, move the hand, then separate the fingers to end it. Hold a fist for 250 ms to disarm; a fist also cancels an active pinch immediately. Loss of tracking, a gap over 200 ms, or multiple hands disarms the engine. A single control hand is supported. By default events are logged only; window control must be explicitly enabled. Coordinates are normalized and unmirrored. Thresholds are preliminary and need camera testing. The gesture classifier prefers MediaPipe world landmarks and falls back to aspect-corrected image geometry.
 
 ```sh
 c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
 /tmp/wgr-gesture-test
 ```
+
+### Move a window with a gesture (experimental, Hyprland)
+
+```sh
+./build/wgr --window-control
+```
+
+This opt-in mode runs without a preview to avoid stealing focus. Focus an existing floating, non-fullscreen window. Hold your open palm to arm, pinch thumb and index finger, and move your hand. Release to stop. A fist or tracking loss cancels movement. Ctrl+C exits. No root, virtual mouse, shell commands or extra library is needed. Tiled windows are deliberately left alone; use your compositor's existing floating-window shortcut first. The backend checks focus and window identity, stops on IPC error and does not automatically reacquire until the next pinch. Movement is relative and horizontally mirrored by default; `--no-mirror` reverses that convention. Already applied movement is not undone on cancellation.
+
+Uses Hyprland's Unix socket and attempts Lua dispatch with explicit legacy-dispatch fallback. Actual compositor compatibility and responsiveness remain to be tested. No KDE, GNOME or Sway backend yet.
 
 ### Lightweight build
 

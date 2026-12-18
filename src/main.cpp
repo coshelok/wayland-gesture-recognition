@@ -2,6 +2,7 @@
 #include <wgr/hand_landmarker.hpp>
 #include <wgr/tracking.hpp>
 #include <wgr/gestures.hpp>
+#include <wgr/window_control.hpp>
 #if WGR_PREVIEW
 #include <wgr/preview.hpp>
 #endif
@@ -42,12 +43,12 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 }
 
 void usage() {
-    std::cout << "WGR 0.0.7 (SDL3 + MediaPipe)\n"
+    std::cout << "WGR 0.0.8 (SDL3 + MediaPipe)\n"
               << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N]\n"
               << "           [--hands 1|2] [--model PATH] [--headless] [--frames N]\n"
               << "           [--no-mirror] [--camera-only] [--stats]\n"
               << "           [--list-cameras] [--self-test] [--full-rate] [--raw]\n"
-              << "           [--gestures] [--gesture-updates]\n";
+              << "           [--gestures] [--gesture-updates] [--window-control]\n";
 }
 }
 
@@ -57,7 +58,7 @@ int main(int argc, char** argv) {
         bool mirror = true, headless = !WGR_PREVIEW, camera_only = false;
         bool self_test = false, stats = false, list = false;
         bool adaptive = true, smooth = true;
-        bool gesture_log = false, gesture_updates = false;
+        bool gesture_log = false, gesture_updates = false, window_control = false;
         int frame_limit = 0, max_hands = 1;
         std::string model = WGR_DEFAULT_MODEL;
         for (int i=1; i<argc; ++i) {
@@ -69,6 +70,7 @@ int main(int argc, char** argv) {
             if (option == "--self-test") { self_test = true; continue; }
             if (option == "--full-rate") { adaptive = false; continue; }
             if (option == "--raw") { smooth = false; continue; }
+            if (option == "--window-control") { window_control = true; continue; }
             if (option == "--gestures") { gesture_log = true; continue; }
             if (option == "--gesture-updates") { gesture_log = gesture_updates = true; continue; }
             if (option == "--stats") { stats = true; continue; }
@@ -90,6 +92,9 @@ int main(int argc, char** argv) {
             *target = parse_int(argv[i], minimum, maximum);
         }
 
+        if (window_control && (camera_only || self_test || list || max_hands!=1))
+            throw std::invalid_argument("Window control needs one-hand live recognition");
+        if (window_control) headless = true;
         if (list) {
             SdlSession session(false);
             wgr::Camera::list_devices();
@@ -113,6 +118,13 @@ int main(int argc, char** argv) {
             return 0;
         }
 
+        auto backend = window_control ? wgr::make_hyprland_backend() : nullptr;
+        std::unique_ptr<wgr::WindowControl> control;
+        if (backend) {
+            control = std::make_unique<wgr::WindowControl>(*backend,1200,mirror);
+            gesture_log = true;
+            std::cout << "Window control enabled (Hyprland, floating windows only). Focus a floating window, arm with palm, pinch to move. Ctrl+C to exit.\n";
+        }
         SdlSession session(!headless);
         wgr::Camera camera(config);
         std::cout << "Requested camera: " << config.width << 'x' << config.height
@@ -129,6 +141,7 @@ int main(int argc, char** argv) {
         wgr::GestureEngine gestures;
         const auto now_ms = [&] { return static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-start).count()); };
         const auto emit = [&](const wgr::GestureEvent& e) {
+            if (control) control->on_event(e);
             if (!gesture_log || (e.phase == wgr::Phase::update && !gesture_updates)) return;
             std::cout << "Gesture: " << wgr::name(e.gesture) << ' ' << wgr::name(e.phase)
                       << " @ " << e.timestamp_ms << " ms";

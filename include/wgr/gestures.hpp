@@ -121,7 +121,8 @@ public:
         if (held(pose.pinch>=0.36f,release_since_,ms,60)) {
             emit(event(Phase::end,ms,pose));
             pinching_=false; release_since_=pinch_since_=-1;
-        } else {
+        } else if (release_since_<0) {
+            // Avoid movement caused by separating fingers during release.
             emit(event(Phase::update,ms,pose));
         }
     }

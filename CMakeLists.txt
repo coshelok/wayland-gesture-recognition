@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.7 LANGUAGES CXX)
+project(WGR VERSION 0.0.8 LANGUAGES CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -20,7 +20,7 @@ set_target_properties(mediapipe_native PROPERTIES
     IMPORTED_LOCATION "${MEDIAPIPE_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${MEDIAPIPE_ROOT}/include")
 
-add_executable(wgr src/main.cpp src/camera.cpp src/hand_landmarker.cpp)
+add_executable(wgr src/main.cpp src/camera.cpp src/hand_landmarker.cpp src/hyprland.cpp)
 if(WGR_PREVIEW)
     target_sources(wgr PRIVATE src/preview.cpp)
 endif()
@@ -42,6 +42,10 @@ if(BUILD_TESTING)
     target_include_directories(wgr_gesture_test PRIVATE include)
     target_compile_features(wgr_gesture_test PRIVATE cxx_std_23)
     add_test(NAME gesture_logic COMMAND wgr_gesture_test)
+    add_executable(wgr_window_test tests/window_control.cpp)
+    target_include_directories(wgr_window_test PRIVATE include)
+    target_compile_features(wgr_window_test PRIVATE cxx_std_23)
+    add_test(NAME window_control_logic COMMAND wgr_window_test)
     add_test(NAME cli_help COMMAND wgr --help)
     add_test(NAME cli_invalid_camera COMMAND wgr --camera -1)
     set_tests_properties(cli_invalid_camera PROPERTIES WILL_FAIL TRUE)

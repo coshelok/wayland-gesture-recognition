@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.8 — Experimental window control
+
+- Added an opt-in headless Hyprland backend over a bounded Unix socket request.
+- Pinch moves the focused floating window with bounded relative motion; loss, release or focus change stops it.
+- Added compositor-independent action routing tests. No additional library or root privileges.
+- Live compositor validation pending.
+
 ## 0.0.7 — Gesture engine
 
 - Added geometric open-palm, fist and pinch recognition using existing MediaPipe landmarks.
