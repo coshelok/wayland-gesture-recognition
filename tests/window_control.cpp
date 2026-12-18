@@ -55,5 +55,14 @@ int main(){
     motion.on_event({Gesture::pointer, Phase::update, 130, .7f, .3f});
     motion.on_event({Gesture::pointer, Phase::update, 163, .7f, .3f});
     require(filtered.px == filtered.x && filtered.py == 0, "reset after cancellation");
+    Fake wide;
+    WindowControl hd(wide, 1600, true, false, 1280.0f / 720);
+    hd.on_event({Gesture::arm, Phase::end, 0});
+    hd.on_event({Gesture::pointer, Phase::update, 10, 0, 0});
+    hd.on_event({Gesture::pointer, Phase::update, 43, 32.0f/1280, 32.0f/720});
+    require(wide.px == -40 && wide.py == 40, "equal pixel travel on HD frame");
+    hd.on_event({Gesture::grab, Phase::begin, 80});
+    hd.on_event({Gesture::grab, Phase::update, 113, 0, 0, 32.0f/1280, 32.0f/720});
+    require(wide.x == wide.px && wide.y == wide.py, "same gain during drag");
     std::cout<<"window control tests passed\n";
 }

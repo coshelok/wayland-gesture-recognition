@@ -25,8 +25,9 @@ std::unique_ptr<WindowBackend> make_hyprland_backend();
 
 class WindowControl {
 public:
-    explicit WindowControl(WindowBackend& backend,float gain=1600,bool mirror=true, bool smooth=true)
-        : backend_(backend),gain_(gain),mirror_(mirror),smooth_(smooth) {}
+    explicit WindowControl(WindowBackend& backend,float gain=1600,bool mirror=true, bool smooth=true,
+                           float aspect=1.0f)
+        : backend_(backend),gain_(gain),mirror_(mirror),smooth_(smooth), aspect_(aspect) {}
     void on_event(const GestureEvent& e) {
         if (e.gesture==Gesture::arm && e.phase==Phase::end) {
             armed_=true; reset_pointer(); return;
@@ -39,12 +40,12 @@ public:
             if (!std::isfinite(e.x)||!std::isfinite(e.y)) {reset_pointer();return;}
             if (!baseline_ || e.timestamp_ms-sample_ms_>200) {
                 px_ = filtered_x_ = e.x;
-                py_ = filtered_y_ = e.y;
+                py_ = filtered_y_ = e.y / aspect_;
                 baseline_ = true;
                 last_move_ = sample_ms_ = e.timestamp_ms;
                 return;
             }
-            filter_motion(e.x, e.y, e.timestamp_ms);
+            filter_motion(e.x, e.y / aspect_, e.timestamp_ms);
             if (e.timestamp_ms-last_move_<30) return;
             const int dx=delta((filtered_x_-px_)*horizontal_gain());
             const int dy=delta((filtered_y_-py_)*gain_);
@@ -66,7 +67,7 @@ public:
             reset_pointer(); return;
         }
         if(!grabbing_ || !target_ || !std::isfinite(e.dx)||!std::isfinite(e.dy)) return;
-        filter_motion(e.dx, e.dy, e.timestamp_ms);
+        filter_motion(e.dx, e.dy / aspect_, e.timestamp_ms);
         if(e.timestamp_ms-last_move_<30) return;
         const int x=static_cast<int>(std::lround(std::clamp(filtered_x_*horizontal_gain(),-2500.0f,2500.0f)));
         const int y=static_cast<int>(std::lround(std::clamp(filtered_y_*gain_,-2500.0f,2500.0f)));
@@ -94,6 +95,8 @@ private:
     float filtered_x_ = 0, filtered_y_ = 0;
     std::int64_t sample_ms_ = 0;
     bool mirror_,smooth_,armed_=false,grabbing_=false,baseline_=false;
+    // Use frame widths for both axes, including the filter speed estimate.
+    float aspect_;
     std::optional<WindowTarget> target_;
     float px_=0,py_=0;
     int applied_x_=0,applied_y_=0;

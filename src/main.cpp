@@ -122,7 +122,6 @@ int main(int argc, char** argv) {
         auto backend = window_control ? wgr::make_hyprland_backend() : nullptr;
         std::unique_ptr<wgr::WindowControl> control;
         if (backend) {
-            control = std::make_unique<wgr::WindowControl>(*backend,static_cast<float>(gain),mirror,smooth);
             gesture_log = true;
             std::cout << "Window control enabled (Hyprland, floating windows only). Arm with open palm, move the cursor, join thumb, index and middle fingertips with ring or little finger extended over a focused floating window to grab. Ctrl+C to exit.\n";
         }
@@ -189,6 +188,10 @@ int main(int argc, char** argv) {
                     std::cout << " (negotiated)\n";
                 }
                 std::cout << "Actual RGB frame: " << frame.width << 'x' << frame.height << '\n';
+                if (backend) {
+                    const float aspect = static_cast<float>(frame.width) / frame.height;
+                    control = std::make_unique<wgr::WindowControl>(*backend, gain, mirror, smooth, aspect);
+                }
                 reported_format = true;
             }
             const auto timestamp = std::max(last_timestamp + 1,
