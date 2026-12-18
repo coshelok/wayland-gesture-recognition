@@ -53,35 +53,35 @@ inline Pose classify(const Hand& h, float aspect) {
     const float palm=dist(points[5],points[17]);
     if (palm<1e-5f || !std::isfinite(palm)) return {};
     int extended=0, curled=0;
-    bool straight[4]{};
     for (int i=5;i<=17;i+=4) {
         const auto a=points[i], b=points[i+1], c=points[i+3];
         const float u=dist(a,b), v=dist(c,b);
         if (u<1e-5f || v<1e-5f) return {};
         const float cosine=((a.x-b.x)*(c.x-b.x)+(a.y-b.y)*(c.y-b.y)+(a.z-b.z)*(c.z-b.z))/(u*v);
         const float reach=dist(c,points[0])/std::max(dist(a,points[0]),1e-5f);
-        straight[(i-5)/4]=cosine<-0.75f && reach>1.15f;
-        if (straight[(i-5)/4]) ++extended;
+        if (cosine<-0.75f && reach>1.15f) ++extended;
         if (cosine>-0.35f || reach<1.02f) ++curled;
     }
-    // Three-finger tripod: thumb, index and middle meet; at least one
-    // of ring and little fingers stays extended and away from the cluster.
-    constexpr int tips[]={4,8,12};
-    float spread=0;
+    // The thumb can touch both fingertips while the two fingers sit side by side.
+    const float thumb_gap = std::max(dist(points[4], points[8]), dist(points[4], points[12])) / palm;
+    const float spread = std::max(thumb_gap, dist(points[8], points[12]) / palm);
     Point3 center{};
-    for(int i:tips) {
-        center.x+=points[i].x/3; center.y+=points[i].y/3; center.z+=points[i].z/3;
-        for(int j:tips) spread=std::max(spread,dist(points[i],points[j])/palm);
+    for (int i : {4, 8, 12}) {
+        center.x += points[i].x / 3;
+        center.y += points[i].y / 3;
+        center.z += points[i].z / 3;
     }
-    const float reach=dist(center,points[0])/palm;
-    const float separation=std::max(straight[2]?dist(points[16],center)/palm:0.0f,
-                                    straight[3]?dist(points[20],center)/palm:0.0f);
-    const bool gathered=spread<=0.30f && reach>=0.95f && separation>=0.45f;
-    const bool holding=spread<0.45f && reach>=0.80f && separation>=0.32f;
+    const float reach = dist(center, points[0]) / palm;
+    const float separation = std::max(dist(points[16], center), dist(points[20], center)) / palm;
+    const bool open = extended == 4 && spread > 0.45f;
+    const bool fist = curled == 4;
+    const bool gathered = !fist && thumb_gap <= 0.32f && spread <= 0.42f &&
+                          reach >= 0.90f && separation >= 0.40f;
+    const bool holding = !open && !fist && spread < 0.52f && reach >= 0.80f && separation >= 0.32f;
     float x=0,y=0;
     for(int i:{0,5,9,13,17}) {x+=h.landmarks[i].x/5;y+=h.landmarks[i].y/5;}
     if (!std::isfinite(spread) || !std::isfinite(reach) || !std::isfinite(separation) || !std::isfinite(x) || !std::isfinite(y)) return {};
-    return {true,extended==4 && spread>0.45f,curled==4,spread,x,y,gathered,holding};
+    return {true, open, fist, spread, x, y, gathered, holding};
 }
 
 // One control hand only. Multiple hands, invalid geometry and tracking loss
@@ -127,6 +127,14 @@ public:
         }
         fist_since_=-1;
         if (!grabbing_) {
+            // Tolerate a brief fluctuation inside the hold band, but require
+            // a confirmed tripod at both ends of the 100 ms interval.
+            if (release_since_ >= 0 && ms - release_since_ >= 60) grab_since_ = -1;
+            if (grab_since_ >= 0 && !pose.gathered && pose.holding) {
+                if (release_since_ < 0) release_since_ = ms;
+                return;
+            }
+            release_since_ = -1;
             if (held(pose.gathered,grab_since_,ms,100)) {
                 grabbing_=true; grab_since_=-1;
                 origin_x_=pose.x; origin_y_=pose.y; last_pose_=pose;

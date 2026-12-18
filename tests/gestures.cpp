@@ -30,6 +30,19 @@ int main() {
     require(!classify(five,1).gathered && !classify(five,1).holding,"five-finger gather rejected");
     auto near=grab; near.landmarks[4].x+=0.11f;
     require(!classify(near,1).gathered && classify(near,1).holding,"grab hysteresis");
+    // A relaxed hand can keep both outer fingers apart from the tripod
+    // without fully straightening either of them.
+    auto relaxed = grab;
+    relaxed.landmarks[16] = {0.64f, 0.34f, 0};
+    relaxed.landmarks[20] = {0.74f, 0.34f, 0};
+    require(classify(relaxed, 1).gathered, "bent outer fingers away from tripod");
+    auto tripod = relaxed;
+    tripod.has_world_landmarks = true;
+    tripod.world_landmarks = relaxed.landmarks;
+    tripod.world_landmarks[8].x -= 0.055f;
+    tripod.world_landmarks[12].x += 0.055f;
+    tripod.world_landmarks[4].z = 0.035f;
+    require(classify(tripod, 1.77f).gathered, "thumb touching two adjacent fingertips in 3D");
     auto world=grab; world.world_landmarks=grab.landmarks; world.has_world_landmarks=true;
     for(auto& p:world.world_landmarks) {const auto x=p.x;p.x=-2*p.y;p.y=2*x;p.z*=2;}
     require(classify(world,1.77f).gathered,"world pose rotation and scale");
@@ -66,5 +79,25 @@ int main() {
     require(!engine.armed(),"timeout disarm");
     arm(2700); engine.observe({open,open},1,3150,emit);
     require(!engine.armed(),"ambiguous hands disarm");
+    arm(3200);
+    frame(tripod, 3650);
+    frame(near, 3683);
+    frame(tripod, 3716);
+    require(events.back().gesture == Gesture::arm, "short hold ignored");
+    frame(tripod, 3750);
+    require(events.back().gesture == Gesture::grab && events.back().phase == Phase::begin,
+            "small tracking fluctuation during grab onset");
+    frame(fist, 3783);
+    require(events.back().phase == Phase::cancel, "fist still cancels relaxed grab");
+    const auto after_cancel = events.size();
+    frame(tripod, 3800);
+    frame(near, 3900);
+    frame(near, 4000);
+    require(events.size() == after_cancel + 1 && events.back().gesture == Gesture::pointer,
+            "sustained loose hold returns to pointing");
+    frame(tripod, 4033);
+    frame(open, 4066);
+    frame(tripod, 4133);
+    require(events.back().gesture == Gesture::pointer, "open hand resets pending grab");
     std::cout<<"gesture tests passed\n";
 }

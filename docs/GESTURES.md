@@ -32,4 +32,8 @@ Five-finger gather replaces thumb-index pinch: maximum pairwise fingertip distan
 
 ## Implemented in 0.0.12
 
-The three-finger tripod replaces five-finger gather. Thumb, index and middle must form a cluster (maximum pairwise spread <=0.30 palm widths), its centroid must be at least 0.95 palm widths from the wrist, and a straight ring or little finger must be at least 0.45 palm widths from the cluster. Hold 100 ms to start. While active, hold thresholds relax to spread <0.45, reach >=0.80 and separation >=0.32. Failing hold thresholds for 60 ms ends the grab; a fist (all four non-thumb fingers curled) always cancels immediately. Cursor remains palm-centered. Thresholds are preliminary and subject to live testing.
+Join the thumb, index and middle fingertips for 100 ms. Keep the ring or little fingertip apart from the cluster. Both outer fingers may bend. A fist always cancels immediately.
+
+Distances are measured in palm widths. Each of the two fingertips must be within 0.32 of the thumb. The total spread must be at most 0.42, the centroid at least 0.90 from the wrist, and at least one outer tip 0.40 or more from the centroid. Opening the palm also releases the grab after 60 ms. A hold allows spread below 0.52, reach of at least 0.80 and separation of at least 0.32.
+
+The start and end of the 100 ms interval must meet the stricter thresholds. A brief fluctuation within the hold range is tolerated during that interval. Once active, 60 ms outside the hold range ends the grab. Cursor motion uses the palm center. Thresholds still need camera validation.
