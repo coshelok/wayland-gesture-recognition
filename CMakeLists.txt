@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.39 LANGUAGES C CXX)
+project(WGR VERSION 0.0.40 LANGUAGES C CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -31,7 +31,7 @@ set_target_properties(mediapipe_native PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${MEDIAPIPE_ROOT}/include")
 
 add_executable(wgr src/main.cpp src/settings.cpp src/camera.cpp src/hand_landmarker.cpp
-    src/hyprland.cpp src/virtual_pointer.cpp
+    src/hyprland.cpp src/hyprland_ipc.cpp src/virtual_pointer.cpp
     "${POINTER_HEADER}" "${POINTER_CODE}")
 if(WGR_PREVIEW)
     target_sources(wgr PRIVATE src/preview.cpp)
@@ -47,6 +47,11 @@ target_compile_definitions(wgr PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(wgr_hyprland_ipc_test tests/hyprland_ipc.cpp src/hyprland_ipc.cpp)
+    target_include_directories(wgr_hyprland_ipc_test PRIVATE include)
+    target_compile_features(wgr_hyprland_ipc_test PRIVATE cxx_std_23)
+    add_test(NAME hyprland_ipc COMMAND wgr_hyprland_ipc_test)
+    set_tests_properties(hyprland_ipc PROPERTIES TIMEOUT 5)
     add_executable(wgr_frame_stats_test tests/frame_stats.cpp)
     target_include_directories(wgr_frame_stats_test PRIVATE include)
     target_compile_features(wgr_frame_stats_test PRIVATE cxx_std_23)

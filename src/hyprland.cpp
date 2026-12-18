@@ -1,14 +1,9 @@
 #include <wgr/window_control.hpp>
+#include <wgr/hyprland_ipc.hpp>
 #include <wgr/virtual_pointer.hpp>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <poll.h>
 #include <unistd.h>
-#include <cerrno>
-#include <chrono>
 #include <charconv>
 #include <cstdlib>
-#include <cstring>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
@@ -18,111 +13,12 @@
 namespace wgr {
 
 namespace {
-using Clock = std::chrono::steady_clock;
-
-struct Fd {
-    int value = -1;
-
-    ~Fd() {
-        if (value >= 0) {
-            close(value);
-        }
-    }
-};
-
 std::string_view trim(std::string_view s) {
     auto start = s.find_first_not_of(" \t\r\n");
     if (start == s.npos) {
         return {};
     }
     return s.substr(start, s.find_last_not_of(" \t\r\n") - start + 1);
-}
-
-bool ready(int fd, short events, Clock::time_point deadline) {
-    for (;;) {
-        const auto ms =
-            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
-        if (ms <= 0) {
-            return false;
-        }
-        pollfd socket_poll{fd, events, 0};
-        const int ready_count = poll(&socket_poll, 1, static_cast<int>(ms));
-        if (ready_count < 0 && errno == EINTR) {
-            continue;
-        }
-        return ready_count > 0 && (socket_poll.revents & (events | POLLERR | POLLHUP));
-    }
-}
-
-std::optional<std::string> request(const std::string& path, const std::string& command) {
-    sockaddr_un addr{};
-    addr.sun_family = AF_UNIX;
-    if (path.size() >= sizeof(addr.sun_path)) {
-        return {};
-    }
-    std::memcpy(addr.sun_path, path.c_str(), path.size() + 1);
-    Fd fd{socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0)};
-    if (fd.value < 0) {
-        return {};
-    }
-    const auto deadline = Clock::now() + std::chrono::milliseconds(45);
-    if (connect(fd.value, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
-        if (errno != EINPROGRESS) {
-            if (errno == EACCES || errno == EPERM) {
-                throw std::runtime_error(
-                    "Hyprland IPC permission denied: " + path +
-                    ". Run as the logged-in user; check socket ownership and compositor permissions.");
-            }
-            return {};
-        }
-        if (!ready(fd.value, POLLOUT, deadline)) {
-            return {};
-        }
-        int err = 0;
-        socklen_t len = sizeof(err);
-        if (getsockopt(fd.value, SOL_SOCKET, SO_ERROR, &err, &len) < 0 || err) {
-            return {};
-        }
-    }
-
-    std::size_t sent = 0;
-    while (sent < command.size()) {
-        if (!ready(fd.value, POLLOUT, deadline)) {
-            return {};
-        }
-        const auto bytes_sent =
-            send(fd.value, command.data() + sent, command.size() - sent, MSG_NOSIGNAL);
-        if (bytes_sent < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) {
-            continue;
-        }
-        if (bytes_sent < 0 && (errno == EACCES || errno == EPERM)) {
-            throw std::runtime_error("Hyprland IPC write denied: " + std::string(std::strerror(errno)));
-        }
-        if (bytes_sent <= 0) {
-            return {};
-        }
-        sent += static_cast<std::size_t>(bytes_sent);
-    }
-    // Hyprland answers a complete request and closes the connection.
-    std::string result;
-    char buffer[4096];
-    while (result.size() < 65536) {
-        if (!ready(fd.value, POLLIN, deadline)) {
-            return {};
-        }
-        const auto bytes_read = recv(fd.value, buffer, sizeof(buffer), 0);
-        if (bytes_read < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) {
-            continue;
-        }
-        if (bytes_read < 0) {
-            return {};
-        }
-        if (bytes_read == 0) {
-            return result;
-        }
-        result.append(buffer, static_cast<std::size_t>(bytes_read));
-    }
-    return {};
 }
 
 struct XY {
@@ -305,7 +201,7 @@ private:
         }
 
         // Focus may have moved. Only restore the original address and PID.
-        const auto reply = request(path_, "/clients");
+        const auto reply = hyprland_request(path_, "/clients");
         if (!reply) {
             std::cerr << "WGR: could not verify the grabbed window before restoring tiling.\n";
             return false;
@@ -326,12 +222,12 @@ private:
     }
 
     std::optional<WindowInfo> active() {
-        const auto reply = request(path_, "/activewindow");
+        const auto reply = hyprland_request(path_, "/activewindow");
         return reply ? parse_window(*reply) : std::nullopt;
     }
 
     std::optional<XY> position() {
-        const auto reply = request(path_, "/cursorpos");
+        const auto reply = hyprland_request(path_, "/cursorpos");
         return reply ? parse_xy(trim(*reply)) : std::nullopt;
     }
 
@@ -343,7 +239,7 @@ private:
     }
 
     bool dispatch(const std::string& legacy, const std::string& lua) {
-        const auto reply = request(path_, mode_ == Mode::legacy ? legacy : lua);
+        const auto reply = hyprland_request(path_, mode_ == Mode::legacy ? legacy : lua);
         if (!reply) {
             std::cerr << "WGR: IPC timed out or disconnected\n";
             return false;
@@ -363,7 +259,7 @@ private:
                                        reply->find("Unknown dispatcher") != std::string::npos ||
                                        reply->find("unknown dispatcher") != std::string::npos ||
                                        reply->find("Invalid dispatch") != std::string::npos)) {
-            const auto legacy_reply = request(path_, legacy);
+            const auto legacy_reply = hyprland_request(path_, legacy);
             if (legacy_reply && trim(*legacy_reply) == "ok") {
                 mode_ = Mode::legacy;
                 return true;
@@ -386,11 +282,11 @@ std::unique_ptr<WindowBackend> make_hyprland_backend() {
         throw std::runtime_error("Window control currently requires a Hyprland session");
     }
     std::string path = std::string(runtime) + "/hypr/" + instance + "/.socket.sock";
-    const auto version = request(path, "/version");
+    const auto version = hyprland_request(path, "/version");
     if (!version || version->empty()) {
         throw std::runtime_error("Cannot contact Hyprland IPC: " + path);
     }
-    const auto cursor = request(path, "/cursorpos");
+    const auto cursor = hyprland_request(path, "/cursorpos");
     if (!cursor || !parse_xy(trim(*cursor))) {
         throw std::runtime_error(
             "Hyprland cursorpos unavailable: " + (cursor ? *cursor : std::string("IPC timeout")) +

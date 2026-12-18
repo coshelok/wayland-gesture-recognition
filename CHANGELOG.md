@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.40 — Hyprland IPC
+
+- Separate Unix socket transport from window management, with named steps for connecting, sending and receiving. Preserve the shared 45 ms deadline, reply size limit and error handling.
+- Test real local Unix sockets, including complete replies, size limits and a partial reply that times out. Window management and Lua/legacy dispatch remain unchanged.
+
 ## 0.0.39 — MediaPipe hand detection
 
 - Separate RGB frame preparation, MediaPipe detection and reading the results.
