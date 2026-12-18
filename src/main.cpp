@@ -127,8 +127,6 @@ int main(int argc, char** argv) {
         }
         SdlSession session(!headless);
         wgr::Camera camera(config);
-        std::cout << "Requested camera: " << config.width << 'x' << config.height
-                  << " @ " << config.fps << " FPS\n";
 #if WGR_PREVIEW
         std::unique_ptr<wgr::Preview> preview;
 #endif

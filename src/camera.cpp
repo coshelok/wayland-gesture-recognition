@@ -1,5 +1,7 @@
 #include <wgr/camera.hpp>
+#include <cmath>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -12,6 +14,33 @@ CameraList devices(int& count) {
     CameraList list(SDL_GetCameras(&count), &SDL_free);
     if (!list) throw std::runtime_error(std::string("List cameras: ") + SDL_GetError());
     return list;
+}
+
+SDL_Camera* open_native(SDL_CameraID id, int fps) {
+    int count = 0;
+    std::unique_ptr<SDL_CameraSpec*, decltype(&SDL_free)> modes(
+        SDL_GetCameraSupportedFormats(id, &count), &SDL_free);
+    if (!modes) throw std::runtime_error(std::string("List camera modes: ") + SDL_GetError());
+
+    const SDL_CameraSpec* best = nullptr;
+    std::int64_t best_area = 0;
+    double best_error = std::numeric_limits<double>::infinity();
+    for (int i = 0; i < count; ++i) {
+        const auto* mode = modes.get()[i];
+        if (mode->width <= 0 || mode->height <= 0) continue;
+        const auto area = static_cast<std::int64_t>(mode->width) * mode->height;
+        const double error = mode->framerate_denominator > 0 && mode->framerate_numerator > 0
+            ? std::abs(double(mode->framerate_numerator) / mode->framerate_denominator - fps)
+            : std::numeric_limits<double>::infinity();
+        if (area > best_area || (area == best_area && error < best_error)) {
+            best = mode;
+            best_area = area;
+            best_error = error;
+        }
+    }
+    // Some devices expose no modes before permission is granted. A null
+    // request lets SDL open the device in its own native format.
+    return SDL_OpenCamera(id, best);
 }
 }
 
@@ -31,14 +60,23 @@ Camera::Camera(const CameraConfig& config) {
     if (config.index < 0 || config.index >= count)
         throw std::runtime_error("Camera index unavailable. Run wgr --list-cameras.");
     id_ = list.get()[config.index];
-    SDL_CameraSpec desired{};
-    desired.format = SDL_PIXELFORMAT_RGB24;
-    desired.colorspace = SDL_COLORSPACE_SRGB;
-    desired.width = config.width;
-    desired.height = config.height;
-    desired.framerate_numerator = config.fps;
-    desired.framerate_denominator = 1;
-    camera_ = SDL_OpenCamera(id_, &desired);
+    if (!config.width && !config.height) {
+        camera_ = open_native(id_, config.fps);
+        if (camera_)
+            std::cout << "Native camera capture (1:1), target " << config.fps << " FPS\n";
+    } else {
+        SDL_CameraSpec desired{};
+        desired.format = SDL_PIXELFORMAT_RGB24;
+        desired.colorspace = SDL_COLORSPACE_SRGB;
+        desired.width = config.width ? config.width : 1280;
+        desired.height = config.height ? config.height : 720;
+        desired.framerate_numerator = config.fps;
+        desired.framerate_denominator = 1;
+        camera_ = SDL_OpenCamera(id_, &desired);
+        if (camera_)
+            std::cout << "Requested camera: " << desired.width << 'x' << desired.height
+                      << " @ " << config.fps << " FPS\n";
+    }
     if (!camera_)
         throw std::runtime_error(std::string("Open camera: ") + SDL_GetError());
 }
@@ -66,15 +104,25 @@ bool Camera::read() {
         release_frame();
         frame_ = newer;
     }
-    if (frame_->format != SDL_PIXELFORMAT_RGB24)
-        throw std::runtime_error("Camera did not provide the requested RGB24 format");
+    // Convert the newest native frame at its original dimensions.
+    if (frame_->format != SDL_PIXELFORMAT_RGB24) {
+        if (!rgb_ || rgb_->w != frame_->w || rgb_->h != frame_->h) {
+            rgb_.reset(SDL_CreateSurface(frame_->w, frame_->h, SDL_PIXELFORMAT_RGB24));
+            if (!rgb_) throw std::runtime_error(std::string("Create RGB frame: ") + SDL_GetError());
+        }
+        if (!SDL_ConvertPixelsAndColorspace(frame_->w, frame_->h, frame_->format,
+                SDL_GetSurfaceColorspace(frame_), 0, frame_->pixels, frame_->pitch,
+                rgb_->format, SDL_COLORSPACE_SRGB, 0, rgb_->pixels, rgb_->pitch))
+            throw std::runtime_error(std::string("Convert camera frame: ") + SDL_GetError());
+    }
     return true;
 }
 
 RgbFrame Camera::frame() const {
     if (!frame_) return {};
-    return {static_cast<const std::uint8_t*>(frame_->pixels),
-            frame_->w, frame_->h, frame_->pitch};
+    const auto* source = frame_->format == SDL_PIXELFORMAT_RGB24 ? frame_ : rgb_.get();
+    return {static_cast<const std::uint8_t*>(source->pixels),
+            source->w, source->h, source->pitch};
 }
 
 int Camera::permission() const {

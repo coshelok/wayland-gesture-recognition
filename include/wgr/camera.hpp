@@ -2,12 +2,14 @@
 
 #include <wgr/frame.hpp>
 #include <SDL3/SDL.h>
+#include <memory>
 
 namespace wgr {
 struct CameraConfig {
     int index = 0;
-    int width = 1280;
-    int height = 720;
+    // With both dimensions omitted, select a native capture mode.
+    int width = 0;
+    int height = 0;
     int fps = 30;
 };
 
@@ -31,6 +33,7 @@ private:
     SDL_CameraID id_{};
     SDL_Camera* camera_ = nullptr;
     SDL_Surface* frame_ = nullptr;
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgb_{nullptr, &SDL_DestroySurface};
     void release_frame();
 };
 }
