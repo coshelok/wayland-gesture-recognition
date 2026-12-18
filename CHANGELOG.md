@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.44 — Named tracking and motion limits
+
+- Name the adaptive inference intervals, smoothing parameters and hand matching limits.
+- Name desktop movement intervals, dead zones and displacement limits. Keep all existing values and formulas unchanged.
+
 ## 0.0.43 — Named gesture thresholds
 
 - Name the gesture hold durations, tracking timeout, hand identity and palm-facing thresholds.

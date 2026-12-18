@@ -67,13 +67,20 @@ public:
     }
 
 private:
+    static constexpr int pointer_reset_ms = 200;
+    static constexpr int move_interval_ms = 30;
+    static constexpr int pointer_dead_zone_px = 2;
+    static constexpr int drag_dead_zone_px = 3;
+    static constexpr int max_step_px = 80;
+    static constexpr float max_drag_offset_px = 2500.0f;
+
     void move_pointer(const GestureEvent& event) {
         if (!std::isfinite(event.x) || !std::isfinite(event.y)) {
             reset_pointer();
             return;
         }
         // After a gap, use the first sample as a new origin to avoid a cursor jump.
-        if (!has_pointer_reference_ || event.timestamp_ms - last_sample_ms_ > 200) {
+        if (!has_pointer_reference_ || event.timestamp_ms - last_sample_ms_ > pointer_reset_ms) {
             filtered_x_ = event.x;
             pointer_reference_x_ = filtered_x_;
             filtered_y_ = event.y / frame_aspect_;
@@ -84,12 +91,12 @@ private:
             return;
         }
         filter_motion(event.x, event.y / frame_aspect_, event.timestamp_ms);
-        if (event.timestamp_ms - last_move_ms_ < 30) {
+        if (event.timestamp_ms - last_move_ms_ < move_interval_ms) {
             return;
         }
         const int dx = pointer_step((filtered_x_ - pointer_reference_x_) * horizontal_gain());
         const int dy = pointer_step((filtered_y_ - pointer_reference_y_) * gain_);
-        if (std::abs(dx) < 2 && std::abs(dy) < 2) {
+        if (std::abs(dx) < pointer_dead_zone_px && std::abs(dy) < pointer_dead_zone_px) {
             return;
         }
         last_move_ms_ = event.timestamp_ms;
@@ -123,12 +130,12 @@ private:
         }
         // Grab offsets are measured from the start. Only send the part still to move.
         filter_motion(event.dx, event.dy / frame_aspect_, event.timestamp_ms);
-        if (event.timestamp_ms - last_move_ms_ < 30) {
+        if (event.timestamp_ms - last_move_ms_ < move_interval_ms) {
             return;
         }
         const int dx = drag_step(filtered_x_ * horizontal_gain(), applied_drag_x_);
         const int dy = drag_step(filtered_y_ * gain_, applied_drag_y_);
-        if (std::abs(dx) < 3 && std::abs(dy) < 3) {
+        if (std::abs(dx) < drag_dead_zone_px && std::abs(dy) < drag_dead_zone_px) {
             return;
         }
         last_move_ms_ = event.timestamp_ms;
@@ -162,13 +169,13 @@ private:
     }
 
     static int drag_step(float offset, int applied) {
-        const float bounded_offset = std::clamp(offset, -2500.0f, 2500.0f);
+        const float bounded_offset = std::clamp(offset, -max_drag_offset_px, max_drag_offset_px);
         const int remaining = static_cast<int>(std::lround(bounded_offset)) - applied;
-        return std::clamp(remaining, -80, 80);
+        return std::clamp(remaining, -max_step_px, max_step_px);
     }
 
     static int pointer_step(float pixels) {
-        return static_cast<int>(std::lround(std::clamp(pixels, -80.0f, 80.0f)));
+        return static_cast<int>(std::lround(std::clamp(pixels, -static_cast<float>(max_step_px), static_cast<float>(max_step_px))));
     }
 
     float horizontal_gain() const { return mirror_ ? -gain_ : gain_; }

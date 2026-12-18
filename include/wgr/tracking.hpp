@@ -22,12 +22,16 @@ public:
     void observed(std::int64_t timestamp_ms, bool present) {
         started_ = true;
         if (present) {
-            active_until_ = timestamp_ms + 400;
+            active_until_ = timestamp_ms + active_grace_ms;
         }
-        next_search_ = timestamp_ms + 100;
+        next_search_ = timestamp_ms + idle_interval_ms;
     }
 
 private:
+    // Keep full-rate detection briefly after the last visible hand.
+    static constexpr int active_grace_ms = 400;
+    static constexpr int idle_interval_ms = 100;
+
     bool adaptive_;
     bool started_ = false;
     std::int64_t active_until_ = -1;
@@ -35,8 +39,12 @@ private:
 };
 
 inline float motion_alpha(float distance, float elapsed_seconds) {
-    const float cutoff = 2.0f + 12.0f * distance / elapsed_seconds;
-    return 1.0f - std::exp(-6.2831853f * cutoff * elapsed_seconds);
+    constexpr float base_cutoff_hz = 2.0f;
+    constexpr float speed_gain = 12.0f;
+    constexpr float two_pi = 6.2831853f;
+    // Faster motion increases the cutoff, reducing smoothing and lag.
+    const float cutoff = base_cutoff_hz + speed_gain * distance / elapsed_seconds;
+    return 1.0f - std::exp(-two_pi * cutoff * elapsed_seconds);
 }
 
 // Smooth image landmarks for the preview. Keep world coordinates unchanged.
@@ -44,13 +52,13 @@ class LandmarkFilter {
 public:
     void update(std::vector<Hand>& hands, std::int64_t timestamp_ms) {
         const auto elapsed_ms = timestamp_ms - last_sample_ms_;
-        if (elapsed_ms <= 0 || elapsed_ms > 200) {
+        if (elapsed_ms <= 0 || elapsed_ms > history_timeout_ms) {
             previous_count_ = 0;
         }
 
         const auto hand_count = std::min(hands.size(), previous_.size());
         const auto matches = match_hands(hands);
-        const float elapsed_seconds = std::max(0.001f, elapsed_ms / 1000.0f);
+        const float elapsed_seconds = std::max(min_elapsed_seconds, elapsed_ms / 1000.0f);
         for (std::size_t i = 0; i < hand_count; ++i) {
             const int previous_index = matches[i];
             if (previous_index >= 0) {
@@ -67,6 +75,12 @@ public:
     }
 
 private:
+    static constexpr int history_timeout_ms = 200;
+    static constexpr float min_elapsed_seconds = 0.001f;
+    static constexpr float max_wrist_distance = 0.25f;
+    static constexpr float reliable_label_score = 0.8f;
+    static constexpr float new_hand_cost = 0.30f;
+
     // Each result is an index into the previous frame. A new hand gets -1.
     std::array<int, 2> match_hands(const std::vector<Hand>& hands) const {
         std::array<int, 2> best_matches{-1, -1};
@@ -101,13 +115,13 @@ private:
     float match_cost(const Hand& current, int previous_index) const {
         if (previous_index < 0) {
             // A new hand costs slightly more than the largest allowed wrist movement.
-            return 0.30f;
+            return new_hand_cost;
         }
         const Hand& previous = previous_[previous_index];
         const float wrist_distance = distance(previous.landmarks[0], current.landmarks[0]);
-        const bool previous_reliable = !previous.handedness.empty() && previous.handedness_score > 0.8f;
-        const bool current_reliable = !current.handedness.empty() && current.handedness_score > 0.8f;
-        if (wrist_distance > 0.25f ||
+        const bool previous_reliable = !previous.handedness.empty() && previous.handedness_score > reliable_label_score;
+        const bool current_reliable = !current.handedness.empty() && current.handedness_score > reliable_label_score;
+        if (wrist_distance > max_wrist_distance ||
             (previous_reliable && current_reliable && previous.handedness != current.handedness)) {
             return std::numeric_limits<float>::infinity();
         }
