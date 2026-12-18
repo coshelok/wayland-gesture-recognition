@@ -43,7 +43,7 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 }
 
 void usage() {
-    std::cout << "WGR 0.0.8 (SDL3 + MediaPipe)\n"
+    std::cout << "WGR 0.0.9 (SDL3 + MediaPipe)\n"
               << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N]\n"
               << "           [--hands 1|2] [--model PATH] [--headless] [--frames N]\n"
               << "           [--no-mirror] [--camera-only] [--stats]\n"
@@ -121,9 +121,9 @@ int main(int argc, char** argv) {
         auto backend = window_control ? wgr::make_hyprland_backend() : nullptr;
         std::unique_ptr<wgr::WindowControl> control;
         if (backend) {
-            control = std::make_unique<wgr::WindowControl>(*backend,1200,mirror);
+            control = std::make_unique<wgr::WindowControl>(*backend,1600,mirror);
             gesture_log = true;
-            std::cout << "Window control enabled (Hyprland, floating windows only). Focus a floating window, arm with palm, pinch to move. Ctrl+C to exit.\n";
+            std::cout << "Window control enabled (Hyprland, floating windows only). Arm with open palm, move the cursor, gather all fingertips over a focused floating window to grab. Ctrl+C to exit.\n";
         }
         SdlSession session(!headless);
         wgr::Camera camera(config);
@@ -145,7 +145,7 @@ int main(int argc, char** argv) {
             if (!gesture_log || (e.phase == wgr::Phase::update && !gesture_updates)) return;
             std::cout << "Gesture: " << wgr::name(e.gesture) << ' ' << wgr::name(e.phase)
                       << " @ " << e.timestamp_ms << " ms";
-            if (e.gesture == wgr::Gesture::pinch)
+            if (e.gesture == wgr::Gesture::grab)
                 std::cout << " | x=" << e.x << " y=" << e.y << " dx=" << e.dx << " dy=" << e.dy;
             std::cout << '\n';
         };

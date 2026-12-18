@@ -7,19 +7,20 @@
 #include <vector>
 
 namespace wgr {
-enum class Gesture { arm, disarm, pinch };
+enum class Gesture { arm, disarm, grab, pointer };
 enum class Phase { begin, update, end, cancel };
 struct GestureEvent {
     Gesture gesture;
     Phase phase;
     std::int64_t timestamp_ms;
-    float x=0, y=0, dx=0, dy=0, pinch_ratio=0;
+    float x=0, y=0, dx=0, dy=0, grab_ratio=0;
 };
 constexpr std::string_view name(Gesture g) {
     switch(g) {
     case Gesture::arm: return "ARM";
     case Gesture::disarm: return "DISARM";
-    case Gesture::pinch: return "PINCH";
+    case Gesture::grab: return "GRAB";
+    case Gesture::pointer: return "POINTER";
     }
     return "?";
 }
@@ -35,7 +36,8 @@ constexpr std::string_view name(Phase p) {
 
 struct Pose {
     bool valid=false, open=false, fist=false;
-    float pinch=0, x=0, y=0;
+    float spread=0, x=0, y=0;
+    bool gathered=false;
 };
 
 inline Pose classify(const Hand& h, float aspect) {
@@ -60,11 +62,19 @@ inline Pose classify(const Hand& h, float aspect) {
         if (cosine<-0.75f && reach>1.15f) ++extended;
         if (cosine>-0.35f || reach<1.02f) ++curled;
     }
-    const float pinch=dist(points[4],points[8])/palm;
-    const float x=(h.landmarks[4].x+h.landmarks[8].x)*0.5f;
-    const float y=(h.landmarks[4].y+h.landmarks[8].y)*0.5f;
-    if (!std::isfinite(pinch) || !std::isfinite(x) || !std::isfinite(y)) return {};
-    return {true,extended==4 && pinch>0.36f,curled==4,pinch,x,y};
+    constexpr int tips[]={4,8,12,16,20};
+    float spread=0;
+    Point3 center{};
+    for(int i:tips) {
+        center.x+=points[i].x/5; center.y+=points[i].y/5; center.z+=points[i].z/5;
+        for(int j:tips) spread=std::max(spread,dist(points[i],points[j])/palm);
+    }
+    const float reach=dist(center,points[0])/palm;
+    const bool gathered=spread<=0.55f && reach>=0.95f;
+    float x=0,y=0;
+    for(int i:{0,5,9,13,17}) {x+=h.landmarks[i].x/5;y+=h.landmarks[i].y/5;}
+    if (!std::isfinite(spread) || !std::isfinite(reach) || !std::isfinite(x) || !std::isfinite(y)) return {};
+    return {true,extended==4 && spread>0.80f,curled==4 && !gathered,spread,x,y,gathered};
 }
 
 // One control hand only. Multiple hands, invalid geometry and tracking loss
@@ -95,13 +105,13 @@ public:
             return;
         }
 
-        // Fist is a safety gesture and always takes priority over pinch.
+        // Fist is a safety gesture and always takes priority over grab.
         if (pose.fist) {
-            if (pinching_) {
+            if (grabbing_) {
                 emit(event(Phase::cancel,ms,last_pose_));
-                pinching_=false;
+                grabbing_=false;
             }
-            pinch_since_=release_since_=-1;
+            grab_since_=release_since_=-1;
             if (held(true,fist_since_,ms,250)) {
                 armed_=false; fist_since_=-1;
                 emit(GestureEvent{Gesture::disarm,Phase::end,ms});
@@ -109,18 +119,20 @@ public:
             return;
         }
         fist_since_=-1;
-        if (!pinching_) {
-            if (held(pose.pinch<=0.24f,pinch_since_,ms,80)) {
-                pinching_=true; pinch_since_=-1;
+        if (!grabbing_) {
+            if (held(pose.gathered,grab_since_,ms,100)) {
+                grabbing_=true; grab_since_=-1;
                 origin_x_=pose.x; origin_y_=pose.y; last_pose_=pose;
                 emit(event(Phase::begin,ms,pose));
+            } else if (grab_since_<0) {
+                emit(GestureEvent{Gesture::pointer,Phase::update,ms,pose.x,pose.y});
             }
             return;
         }
         last_pose_=pose;
-        if (held(pose.pinch>=0.36f,release_since_,ms,60)) {
+        if (held(pose.spread>=0.80f,release_since_,ms,60)) {
             emit(event(Phase::end,ms,pose));
-            pinching_=false; release_since_=pinch_since_=-1;
+            grabbing_=false; release_since_=grab_since_=-1;
         } else if (release_since_<0) {
             // Avoid movement caused by separating fingers during release.
             emit(event(Phase::update,ms,pose));
@@ -134,10 +146,10 @@ public:
 
     template<class Emit>
     void cancel(std::int64_t ms, Emit&& emit) {
-        if (pinching_) emit(event(Phase::cancel,ms,last_pose_));
+        if (grabbing_) emit(event(Phase::cancel,ms,last_pose_));
         if (armed_) emit(GestureEvent{Gesture::disarm,Phase::cancel,ms});
-        armed_=pinching_=have_hand_=false;
-        arm_since_=fist_since_=pinch_since_=release_since_=-1;
+        armed_=grabbing_=have_hand_=false;
+        arm_since_=fist_since_=grab_since_=release_since_=-1;
         last_ms_=-1;
     }
 private:
@@ -147,10 +159,10 @@ private:
         return ms-since>=duration;
     }
     GestureEvent event(Phase phase,std::int64_t ms,const Pose& p) const {
-        return {Gesture::pinch,phase,ms,p.x,p.y,p.x-origin_x_,p.y-origin_y_,p.pinch};
+        return {Gesture::grab,phase,ms,p.x,p.y,p.x-origin_x_,p.y-origin_y_,p.spread};
     }
-    bool armed_=false,pinching_=false,have_hand_=false;
-    std::int64_t last_ms_=-1,arm_since_=-1,fist_since_=-1,pinch_since_=-1,release_since_=-1;
+    bool armed_=false,grabbing_=false,have_hand_=false;
+    std::int64_t last_ms_=-1,arm_since_=-1,fist_since_=-1,grab_since_=-1,release_since_=-1;
     Point3 wrist_{};
     std::string side_;
     float side_score_=0,origin_x_=0,origin_y_=0;

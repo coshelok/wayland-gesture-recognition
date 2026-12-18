@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.9 — Five-finger grab and cursor
+
+- Replace pinch with five-finger gather and palm-center pointer motion.
+- Move real cursor along with grabbed floating window; check pointer is inside target.
+- Report IPC permission errors explicitly; no privilege escalation or additional dependency.
+- Native drag icon and live validation pending.
+
 ## 0.0.8 — Experimental window control
 
 - Added an opt-in headless Hyprland backend over a bounded Unix socket request.

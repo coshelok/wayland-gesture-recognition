@@ -25,3 +25,7 @@ Only diagnostic events, not OS actions. Open palm hold (350 ms) arms; fist hold 
 ## Implemented in 0.0.8
 
 Explicit `--window-control` maps a pinch to relative movement of the focused floating Hyprland window. Release or cancellation stops movement, without undoing completed movement. Target changes and IPC failures stop the current drag. Tiling, resize, workspace switching and pointer injection remain unimplemented.
+
+## Implemented in 0.0.9
+
+Five-finger gather replaces thumb-index pinch: maximum pairwise fingertip distance <=0.55 palm widths, fingertip centroid at least 0.95 palm widths from wrist, held 100 ms. Release at spread >=0.80 for 60 ms. Cursor uses palm center relative motion while armed; on grab the focused floating window must contain the cursor. The real pointer follows window displacement. No native cursor icon override or button injection. Thresholds require live calibration.

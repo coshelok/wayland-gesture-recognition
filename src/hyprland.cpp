@@ -11,6 +11,8 @@
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
+#include <sstream>
+#include <limits>
 
 namespace wgr {
 namespace {
@@ -43,7 +45,11 @@ std::optional<std::string> request(const std::string& path,const std::string& co
     if(fd.value<0) return {};
     const auto deadline=Clock::now()+std::chrono::milliseconds(45);
     if(connect(fd.value,reinterpret_cast<sockaddr*>(&addr),sizeof(addr))<0) {
-        if(errno!=EINPROGRESS || !ready(fd.value,POLLOUT,deadline)) return {};
+        if(errno!=EINPROGRESS) {
+            if(errno==EACCES || errno==EPERM) throw std::runtime_error("Hyprland IPC permission denied: "+path+". Run as the logged-in user; check socket ownership and compositor permissions.");
+            return {};
+        }
+        if(!ready(fd.value,POLLOUT,deadline)) return {};
         int err=0; socklen_t len=sizeof(err);
         if(getsockopt(fd.value,SOL_SOCKET,SO_ERROR,&err,&len)<0 || err) return {};
     }
@@ -68,7 +74,16 @@ std::optional<std::string> request(const std::string& path,const std::string& co
     }
     return {};
 }
-std::optional<WindowTarget> parse_window(std::string_view text) {
+struct XY { int x=0,y=0; };
+std::optional<XY> parse_xy(std::string_view text) {
+    std::istringstream in{std::string(text)};
+    XY p; char comma=0;
+    if(!(in>>p.x>>comma>>p.y) || comma!=',') return {};
+    in>>std::ws; if(!in.eof()) return {};
+    return p;
+}
+struct WindowInfo {WindowTarget target; XY at,size;};
+std::optional<WindowInfo> parse_window(std::string_view text) {
     const auto first=trim(text.substr(0,text.find('\n')));
     if(!first.starts_with("Window ")) return {};
     auto address=first.substr(7);
@@ -79,11 +94,14 @@ std::optional<WindowTarget> parse_window(std::string_view text) {
        address.find_first_not_of('0')==address.npos) return {};
     bool floating=false,normal=false;
     int pid=0;
+    std::optional<XY> at,size;
     while(!text.empty()) {
         const auto n=text.find('\n');
         const auto line=trim(text.substr(0,n));
         if(line=="floating: 1") floating=true;
         if(line=="fullscreen: 0") normal=true;
+        if(line.starts_with("at:")) at=parse_xy(trim(line.substr(3)));
+        if(line.starts_with("size:")) size=parse_xy(trim(line.substr(5)));
         if(line.starts_with("pid:")) {
             auto value=trim(line.substr(4));
             const auto [end,error]=std::from_chars(value.data(),value.data()+value.size(),pid);
@@ -93,46 +111,78 @@ std::optional<WindowTarget> parse_window(std::string_view text) {
         text.remove_prefix(n+1);
     }
     if(!floating || !normal || pid<=0 || pid==getpid()) return {};
-    return WindowTarget{"0x"+std::string(address),pid};
+    if(!at || !size || size->x<=0 || size->y<=0) return {};
+    return WindowInfo{WindowTarget{"0x"+std::string(address),pid},*at,*size};
 }
 class Hyprland final : public WindowBackend {
 public:
     explicit Hyprland(std::string path):path_(std::move(path)) {}
     std::optional<WindowTarget> focused_floating() override {
-        const auto reply=request(path_,"/activewindow");
-        if(!reply) return {};
-        return parse_window(*reply);
+        const auto info=active();
+        const auto cursor=position();
+        if(!info || !cursor) return {};
+        if(cursor->x<info->at.x || cursor->y<info->at.y ||
+           static_cast<long long>(cursor->x)>=static_cast<long long>(info->at.x)+info->size.x ||
+           static_cast<long long>(cursor->y)>=static_cast<long long>(info->at.y)+info->size.y) {
+            std::cerr<<"WGR: place the cursor inside a focused floating window before grabbing.\n";
+            return {};
+        }
+        return info->target;
+    }
+    bool pointer(int dx,int dy) override {
+        const auto p=position();
+        return p && warp(*p,dx,dy);
     }
     bool move(const WindowTarget& target,int dx,int dy) override {
-        // Recheck identity, focus and floating status before each update.
-        if(focused_floating()!=std::optional<WindowTarget>{target}) return false;
+        const auto info=active();
+        const auto p=position();
+        if(!info || info->target!=target || !p) return false;
         const auto legacy="/dispatch movewindowpixel "+std::to_string(dx)+" "+std::to_string(dy)+",address:"+target.address;
         const auto lua="/dispatch hl.dsp.window.move({window=\"address:"+target.address+
             "\",x="+std::to_string(dx)+",y="+std::to_string(dy)+",relative=true})";
-        const auto first=request(path_,mode_==Mode::legacy?legacy:lua);
-        if(!first) return false; // uncertain outcome: never repeat a timed-out move
-        if(trim(*first)=="ok") {
-            if(mode_==Mode::unknown) mode_=Mode::lua;
-            return true;
-        }
-        if(mode_!=Mode::unknown) return false;
-        // Only fall back when the Lua expression was explicitly rejected.
-        if(first->find("Invalid dispatcher")==std::string::npos &&
-           first->find("invalid dispatcher")==std::string::npos &&
-           first->find("Unknown dispatcher")==std::string::npos &&
-           first->find("unknown dispatcher")==std::string::npos &&
-           first->find("Invalid dispatch")==std::string::npos) {
-            std::cerr<<"WGR: Hyprland rejected move: "<<*first<<'\n';
-            return false;
-        }
-        const auto second=request(path_,legacy);
-        if(second && trim(*second)=="ok") { mode_=Mode::legacy; return true; }
-        return false;
+        if(!dispatch(legacy,lua)) return false;
+        // Move the real pointer by the same displacement as the window.
+        return warp(*p,dx,dy);
     }
 private:
     enum class Mode {unknown,lua,legacy};
     Mode mode_=Mode::unknown;
     std::string path_;
+    std::optional<WindowInfo> active() {
+        const auto reply=request(path_,"/activewindow");
+        return reply?parse_window(*reply):std::nullopt;
+    }
+    std::optional<XY> position() {
+        const auto reply=request(path_,"/cursorpos");
+        return reply?parse_xy(trim(*reply)):std::nullopt;
+    }
+    bool warp(XY p,int dx,int dy) {
+        const auto x=std::to_string(static_cast<long long>(p.x)+dx);
+        const auto y=std::to_string(static_cast<long long>(p.y)+dy);
+        return dispatch("/dispatch movecursor "+x+" "+y,
+                        "/dispatch hl.dsp.cursor.move({x="+x+",y="+y+"})");
+    }
+    bool dispatch(const std::string& legacy,const std::string& lua) {
+        const auto first=request(path_,mode_==Mode::legacy?legacy:lua);
+        if(!first) {std::cerr<<"WGR: IPC timed out or disconnected\n";return false;}
+        if(trim(*first)=="ok") {
+            if(mode_==Mode::unknown) mode_=Mode::lua;
+            return true;
+        }
+        if(mode_==Mode::unknown &&
+           (first->find("Invalid dispatcher")!=std::string::npos ||
+            first->find("invalid dispatcher")!=std::string::npos ||
+            first->find("Unknown dispatcher")!=std::string::npos ||
+            first->find("unknown dispatcher")!=std::string::npos ||
+            first->find("Invalid dispatch")!=std::string::npos)) {
+            const auto second=request(path_,legacy);
+            if(second && trim(*second)=="ok") {mode_=Mode::legacy;return true;}
+            if(second) std::cerr<<"WGR: Hyprland rejected legacy dispatch: "<<*second<<'\n';
+            return false;
+        }
+        std::cerr<<"WGR: Hyprland rejected dispatch: "<<*first<<'\n';
+        return false;
+    }
 };
 }
 
