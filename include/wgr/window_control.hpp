@@ -18,6 +18,8 @@ public:
     virtual ~WindowBackend() = default;
     // Prepare the focused window under the pointer for dragging, floating it if needed.
     virtual std::optional<WindowTarget> focused_floating() = 0;
+    // Undo any temporary change made while preparing the grab.
+    virtual void finish_grab() noexcept = 0;
     virtual bool move(const WindowTarget&,int dx,int dy) = 0;
     virtual bool pointer(int dx,int dy) = 0;
 };
@@ -33,7 +35,7 @@ public:
             armed_=true; reset_pointer(); return;
         }
         if (e.gesture==Gesture::disarm) {
-            armed_=false; target_.reset(); grabbing_=false; reset_pointer(); return;
+            armed_=false; finish_grab(); return;
         }
         if (!armed_) return;
         if (e.gesture==Gesture::pointer && !grabbing_) {
@@ -57,9 +59,10 @@ public:
         }
         if(e.gesture!=Gesture::grab) return;
         if(e.phase==Phase::end || e.phase==Phase::cancel) {
-            target_.reset(); grabbing_=false; reset_pointer(); return;
+            finish_grab(); return;
         }
         if(e.phase==Phase::begin) {
+            if (grabbing_) finish_grab();
             grabbing_=true; target_=backend_.focused_floating();
             applied_x_ = applied_y_ = 0;
             filtered_x_ = filtered_y_ = 0;
@@ -74,10 +77,19 @@ public:
         const int dx=std::clamp(x-applied_x_,-80,80),dy=std::clamp(y-applied_y_,-80,80);
         if(std::abs(dx)<3 && std::abs(dy)<3) return;
         last_move_=e.timestamp_ms;
-        if(!backend_.move(*target_,dx,dy)) {target_.reset();return;}
+        if (!backend_.move(*target_,dx,dy)) {
+            finish_grab();
+            return;
+        }
         applied_x_+=dx;applied_y_+=dy;
     }
 private:
+    void finish_grab() noexcept {
+        if (target_) backend_.finish_grab();
+        target_.reset();
+        grabbing_ = false;
+        reset_pointer();
+    }
     void filter_motion(float x, float y, std::int64_t ms) {
         const auto elapsed = ms - sample_ms_;
         if (elapsed <= 0) return;

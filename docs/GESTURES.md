@@ -20,7 +20,7 @@ Thresholds, timing and gesture conflicts will be tuned using real recordings and
 
 ## Current controls
 
-Hold an open palm toward the camera for 350 ms to set the reference orientation and arm. Close all four non-thumb fingers for 100 ms to start dragging. In `--window-control`, a grab over the focused non-fullscreen window enables floating mode if needed. The window stays floating when released. Movement follows the palm center. One uncertain finger is tolerated during a drag. Open the hand for 60 ms to release and resume pointer control.
+Hold an open palm toward the camera for 350 ms to set the reference orientation and arm. Close all four non-thumb fingers for 100 ms to start dragging. In `--window-control`, a grab over the focused non-fullscreen window enables floating mode if needed. On release or cancellation WGR restores tiling only for windows it floated. Movement follows the palm center. One uncertain finger is tolerated during a drag. Open the hand for 60 ms to release and resume pointer control.
 
 The wrist and the bases of the index and little fingers define the palm plane. Its normal is compared with the orientation at activation. A closed fist turned edge-on pauses movement. Turn the back of the fist toward the camera for 150 ms to cancel the grab and disarm, including when no window is selected. Rotating within the image plane preserves the facing direction. Show the open palm toward the camera again to rearm.
 
