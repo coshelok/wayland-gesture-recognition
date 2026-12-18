@@ -2,7 +2,7 @@
 
 Camera-based, touchless input for Wayland desktops, written in C++.
 
-> Status: 0.0.12 — fist grab and turn-to-stop control. Live validation pending. Other compositors are not supported for window control yet.
+> Window control is experimental and currently supports Hyprland only. Close your fist to drag a window and turn the back of your fist toward the camera to stop. Live validation is pending.
 
 ## How it works
 
@@ -30,7 +30,7 @@ cmake --build build
 ./build/wgr
 ```
 
-If you already cloned the repository, run the commands from its root and skip the first two lines. Use `./build/wgr --help` for all command-line options.
+If you already cloned the repository, run the commands from its root and skip the first two lines. Run `./build/wgr --help` to see the build version and command-line options. The [CMake project](CMakeLists.txt) defines the source version.
 
 The bootstrap extracts a pinned native MediaPipe library from the official Linux wheel, checks its SHA-256, downloads matching C API headers and the official model bundle. Python, pip, Bazel and ONNX are not needed at runtime or for this bootstrap. The prebuilt SDK targets Linux x86_64 with glibc 2.28+; system shared library dependencies may still be required.
 

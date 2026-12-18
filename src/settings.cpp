@@ -20,7 +20,7 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 } // namespace
 
 void print_usage() {
-    std::cout << "WGR 0.0.12 (SDL3 + MediaPipe)\n"
+    std::cout << "WGR " << WGR_VERSION << " (SDL3 + MediaPipe)\n"
               << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N]\n"
               << "           [--hands 1|2] [--model PATH] [--headless] [--frames N]\n"
               << "           [--no-mirror] [--camera-only] [--stats]\n"

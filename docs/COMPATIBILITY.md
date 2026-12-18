@@ -1,6 +1,6 @@
 # Compatibility
 
-WGR 0.0.12 targets Linux on Wayland. Camera capture and the optional preview use SDL3; desktop control is a separate, opt-in feature.
+WGR targets Linux on Wayland. Camera capture and the optional preview use SDL3. Desktop control is a separate, opt-in feature.
 
 | Environment | Current status |
 |---|---|

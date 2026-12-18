@@ -1,6 +1,6 @@
 # Requirements
 
-## Current build and runtime requirements (0.0.12)
+## Build and runtime requirements
 
 - Linux x86_64 for the supplied MediaPipe bootstrap; a glibc 2.28+ compatible SDK and required system libraries.
 - C++23 compiler, CMake 3.20+, Ninja for the documented build commands, pkg-config, Wayland client library and scanner, SDL3 3.2+.

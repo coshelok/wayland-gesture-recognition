@@ -1,7 +1,5 @@
 # Architecture
 
-This document describes the current implementation (0.0.12), not the planned architecture.
-
 ## How WGR works
 
 WGR reads an image from the webcam, finds the hand and its 21 landmarks (joint positions), recognizes the gesture and optionally moves the desktop cursor or a window.

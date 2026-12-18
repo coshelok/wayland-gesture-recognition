@@ -1,6 +1,6 @@
 # Roadmap
 
-The current development version is 0.0.12. Implemented does not mean fully tested or released as a stable version.
+See [CMakeLists.txt](CMakeLists.txt) for the development version and the [changelog](CHANGELOG.md) for its history. Some implemented features still need live testing.
 
 ## Implemented milestones
 
@@ -17,7 +17,8 @@ The current development version is 0.0.12. Implemented does not mean fully teste
 | 0.0.9 | Five-finger grab prototype and cursor movement |
 | 0.0.10 | Higher-resolution capture and sensitivity controls |
 | 0.0.11 | Native Wayland virtual pointer for free cursor motion |
-| 0.0.12 | Fist grab, turn-to-stop disarming, temporary floating of tiled windows, native camera mode selection and separate CLI settings module |
+| 0.0.12 | Three-finger grab prototype |
+| 0.0.31 | Fist grab, turn-to-stop disarming, temporary floating of tiled windows, native camera mode selection and separate CLI settings module |
 
 Some older gesture prototypes have been replaced. For the actual controls, read [Gestures](docs/GESTURES.md). Live validation of the current implementation and performance benchmarks are still pending.
 

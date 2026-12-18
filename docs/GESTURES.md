@@ -1,6 +1,6 @@
 # Gestures
 
-Current controls in WGR 0.0.12. The previous pinch, five-finger gather and three-finger grab prototypes are no longer the active controls.
+WGR uses an open palm and a closed fist for desktop control. These gestures replace the earlier pinch, five-finger gather and three-finger grab prototypes.
 
 ## Quick start
 

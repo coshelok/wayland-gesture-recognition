@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.31 — Changes since 0.0.12
+
+- Smooth pointer and window movement independently of gesture recognition and account for the camera aspect ratio.
+- Replace the three-finger grab with a closed fist. Turn the back of the fist toward the camera to stop control.
+- Float a tiled window during a grab and restore tiling on release. Keep previously floating windows floating.
+- Capture full native frames by default and skip frames that fail RGB conversion.
+- Move command-line settings out of the camera loop and update the code and gesture guides.
+- Use the CMake project version in `wgr --help`. The version advances by 19 to count the 18 preceding commits since 0.0.12 and this one. Those earlier builds still report 0.0.12.
+
 ## 0.0.12 — Three-finger grab
 
 - Replace five-finger gather with thumb/index/middle tripod and a separate extended ring or little finger.
