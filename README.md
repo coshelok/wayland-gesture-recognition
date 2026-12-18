@@ -2,16 +2,16 @@
 
 Camera-based, touchless input for Wayland desktops, written in C++.
 
-> Status: 0.0.10 — HD camera and configurable cursor sensitivity. Live validation pending. Other compositors are not supported for window control yet.
+> Status: 0.0.11 — native Wayland pointer movement and focus. Live validation pending. Other compositors are not supported for window control yet.
 
 ## Build and run (Linux x86_64)
 
-Install a C++23 compiler, CMake 3.20+, Ninja, SDL3 3.2+ development libraries, curl and unzip.
+Install a C++23 compiler, CMake 3.20+, Ninja, SDL3 3.2+, Wayland client library and scanner, pkg-config, curl and unzip.
 
 On Arch Linux install `sdl3` (plus build tools if missing):
 
 ```sh
-sudo pacman -S --needed sdl3 gcc cmake ninja curl unzip
+sudo pacman -S --needed sdl3 wayland pkgconf gcc cmake ninja curl unzip
 ```
 
 ```sh
@@ -64,7 +64,7 @@ c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
 ./build/wgr --window-control
 ```
 
-This opt-in mode runs without a preview to avoid stealing focus. Focus an existing floating, non-fullscreen window. Hold your open palm to arm, move your palm to steer the real cursor, gather all five fingertips over the window and move your hand. Open your fingers to release. Cursor and window move together through IPC; this is not a native button drag and does not change the cursor icon. A fist or tracking loss cancels movement. Ctrl+C exits. No root, virtual mouse, shell commands or extra library is intended to be needed; compositor IPC must be available to the session user. Tiled windows are deliberately left alone; use your compositor's existing floating-window shortcut first. The backend checks focus and window identity, stops on IPC error and does not automatically reacquire until the next grab. Use `--gain 3200` for twice the default pointer and window sensitivity (1600 logical pixels per normalized image unit, before per-update limits). Movement is relative and horizontally mirrored by default; `--no-mirror` reverses that convention. Already applied movement is not undone on cancellation.
+This opt-in mode runs without a preview to avoid stealing focus. Focus an existing floating, non-fullscreen window. Hold your open palm to arm, move your palm to steer the real cursor, gather all five fingertips over the window and move your hand. Open your fingers to release. Free cursor motion uses the native Wayland virtual pointer protocol; Hyprland decides window focus according to its configuration. During a grab, cursor and window move together through IPC; this is not a native button drag and does not change the cursor icon. Set Hyprland `input:follow_mouse` to `1` if you want focus to follow the cursor. WGR does not change compositor settings. A fist or tracking loss cancels movement. Ctrl+C exits. No root or shell commands are needed; Wayland virtual pointer and compositor IPC must be available to the session user. The vendored protocol XML is from swaywm/wlr-protocols (MIT). Tiled windows are deliberately left alone; use your compositor's existing floating-window shortcut first. The backend checks focus and window identity, stops on IPC error and does not automatically reacquire until the next grab. Use `--gain 3200` for twice the default pointer and window sensitivity (1600 logical pixels per normalized image unit, before per-update limits). Movement is relative and horizontally mirrored by default; `--no-mirror` reverses that convention. Already applied movement is not undone on cancellation.
 
 Uses Hyprland's Unix socket and attempts Lua dispatch with explicit legacy-dispatch fallback. If IPC reports permission denied, run as the logged-in user and check `hyprctl version`, `hyprctl cursorpos` and socket permissions. Do not chmod the socket or run the application as root. Actual compositor compatibility and responsiveness remain to be tested. No KDE, GNOME or Sway backend yet.
 

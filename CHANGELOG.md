@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.11 — Native pointer focus
+
+- Use relative virtual-pointer events for free cursor movement instead of IPC warps.
+- Synchronize pending pointer motion before selecting the focused floating window; retain IPC for dragging.
+- Add native libwayland-client dependency and vendored protocol XML. No button injection or global focus configuration changes.
+- Live compositor validation pending.
+
 ## 0.0.10 — HD capture and sensitivity
 
 - Request 1280x720 at 30 FPS by default and report actual RGB dimensions.

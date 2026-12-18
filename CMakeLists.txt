@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.10 LANGUAGES CXX)
+project(WGR VERSION 0.0.11 LANGUAGES C CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -14,20 +14,31 @@ if(NOT EXISTS "${MEDIAPIPE_HEADER}" OR NOT EXISTS "${MEDIAPIPE_LIBRARY}")
 endif()
 
 find_package(SDL3 3.2 REQUIRED CONFIG)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
+find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+set(POINTER_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-virtual-pointer-unstable-v1.xml")
+set(POINTER_HEADER "${CMAKE_CURRENT_BINARY_DIR}/wlr-virtual-pointer-client-protocol.h")
+set(POINTER_CODE "${CMAKE_CURRENT_BINARY_DIR}/wlr-virtual-pointer-protocol.c")
+add_custom_command(OUTPUT "${POINTER_HEADER}" "${POINTER_CODE}"
+    COMMAND "${WAYLAND_SCANNER}" client-header "${POINTER_XML}" "${POINTER_HEADER}"
+    COMMAND "${WAYLAND_SCANNER}" private-code "${POINTER_XML}" "${POINTER_CODE}"
+    DEPENDS "${POINTER_XML}" VERBATIM)
 
 add_library(mediapipe_native SHARED IMPORTED)
 set_target_properties(mediapipe_native PROPERTIES
     IMPORTED_LOCATION "${MEDIAPIPE_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${MEDIAPIPE_ROOT}/include")
 
-add_executable(wgr src/main.cpp src/camera.cpp src/hand_landmarker.cpp src/hyprland.cpp)
+add_executable(wgr src/main.cpp src/camera.cpp src/hand_landmarker.cpp src/hyprland.cpp src/virtual_pointer.cpp
+    "${POINTER_HEADER}" "${POINTER_CODE}")
 if(WGR_PREVIEW)
     target_sources(wgr PRIVATE src/preview.cpp)
 endif()
 target_compile_features(wgr PRIVATE cxx_std_23)
 set_target_properties(wgr PROPERTIES CXX_EXTENSIONS OFF)
-target_include_directories(wgr PRIVATE include)
-target_link_libraries(wgr PRIVATE mediapipe_native SDL3::SDL3)
+target_include_directories(wgr PRIVATE include "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(wgr PRIVATE mediapipe_native SDL3::SDL3 PkgConfig::WAYLAND)
 target_compile_definitions(wgr PRIVATE
     WGR_PREVIEW=$<BOOL:${WGR_PREVIEW}>
     WGR_DEFAULT_MODEL="${CMAKE_CURRENT_SOURCE_DIR}/models/hand_landmarker.task")

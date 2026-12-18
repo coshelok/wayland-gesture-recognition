@@ -1,4 +1,5 @@
 #include <wgr/window_control.hpp>
+#include <wgr/virtual_pointer.hpp>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <poll.h>
@@ -120,9 +121,13 @@ class Hyprland final : public WindowBackend {
 public:
     explicit Hyprland(std::string path):path_(std::move(path)) {}
     std::optional<WindowTarget> focused_floating() override {
+        if(!pointer_.sync()) { std::cerr<<"WGR: virtual pointer sync failed\n"; return {}; }
         const auto info=active();
         const auto cursor=position();
-        if(!info || !cursor) return {};
+        if(!info || !cursor) {
+            std::cerr<<"WGR: no focused floating window. Check Hyprland input:follow_mouse=1.\n";
+            return {};
+        }
         if(cursor->x<info->at.x || cursor->y<info->at.y ||
            static_cast<long long>(cursor->x)>=static_cast<long long>(info->at.x)+info->size.x ||
            static_cast<long long>(cursor->y)>=static_cast<long long>(info->at.y)+info->size.y) {
@@ -132,8 +137,7 @@ public:
         return info->target;
     }
     bool pointer(int dx,int dy) override {
-        const auto p=position();
-        return p && warp(*p,dx,dy);
+        return pointer_.move(dx,dy);
     }
     bool move(const WindowTarget& target,int dx,int dy) override {
         const auto info=active();
@@ -150,6 +154,7 @@ private:
     enum class Mode {unknown,lua,legacy};
     Mode mode_=Mode::unknown;
     std::string path_;
+    VirtualPointer pointer_;
     std::optional<WindowInfo> active() {
         const auto reply=request(path_,"/activewindow");
         return reply?parse_window(*reply):std::nullopt;
