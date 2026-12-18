@@ -1,47 +1,53 @@
-# Gesture specification
+# Gestures
 
-Proposed defaults; bindings are configurable.
+Current controls in WGR 0.0.12. The previous pinch, five-finger gather and three-finger grab prototypes are no longer the active controls.
 
-| Gesture | Action | Lifecycle |
+## Quick start
+
+Run `./build/wgr --gestures` to see recognition events without controlling the desktop. Use `--gesture-updates` to also log continuous motion events. Actual desktop input requires `./build/wgr --window-control` in a compatible Hyprland session.
+
+| What to do | Result | Hold time |
 |---|---|---|
-| Deliberate open-palm hold | Arm input | Discrete |
-| Back of closed fist toward camera | Disarm and cancel | Discrete |
-| Horizontal swipe | Switch workspace | Continuous when supported |
-| Index pointing | Move pointer | Continuous |
-| Closed fist | Float if tiled and move | Begin/update/end/cancel |
-| Two-finger motion | Scroll | Continuous |
-| Two-hand separation | Zoom | Experimental |
+| Show an open palm toward the camera | Arm gesture control and set the reference palm orientation | 350 ms |
+| Move a relaxed or open hand | Move the pointer while armed and not grabbing | Continuous |
+| Close the four non-thumb fingers into a fist | Begin a grab; move the focused window if the pointer is inside it | 100 ms |
+| Move the closed fist | Update the grab displacement | Continuous |
+| Open or relax the fist | Release the grab and resume free pointer control | 60 ms outside the holding pose |
+| Turn the closed fist so the back faces the camera | Cancel the grab and disarm | 150 ms |
 
-## Recognition contract
+The hold times are minimum durations evaluated on detected frames, not guarantees of end-to-end response time. During a fist turn, movement pauses. To resume control after disarming, show your open palm to the camera again.
 
-Events carry a gesture identifier, monotonic timestamp, phase, confidence and normalized displacement or scale as applicable. A candidate requires sustained confidence before activation. Use hysteresis, a dead zone and cooldown to avoid repeated triggers. Tracking loss cancels active input; disarming releases held buttons. Workspace gestures must not silently become continuous if the backend supports only discrete actions.
+A focused tiled window is temporarily made floating on grab. Release or cancellation attempts to return it to tiling. An already floating window remains floating. Applied movement is not undone. This is not a native mouse-button drag; no button press or cursor icon change is injected.
 
-Thresholds, timing and gesture conflicts will be tuned using real recordings and automated landmark-sequence tests. Custom gestures and two-hand tracking are later milestones.
+## How recognition works
 
-## Current controls
+MediaPipe provides 21 points for each hand. The classifier prefers 3D world landmarks; if they are unavailable, it uses image landmarks corrected for the camera aspect ratio. It examines the four non-thumb fingers using the angle at the middle landmark and the ratio of fingertip reach to finger-base reach from the wrist.
 
-Hold an open palm toward the camera for 350 ms to set the reference orientation and arm. Close all four non-thumb fingers for 100 ms to start dragging. In `--window-control`, a grab over the focused non-fullscreen window enables floating mode if needed. On release or cancellation WGR restores tiling only for windows it floated. Movement follows the palm center. One uncertain finger is tolerated during a drag. Open the hand for 60 ms to release and resume pointer control.
+- Open palm: all four fingers are extended and fingertip spread exceeds 0.45 palm widths.
+- Fist: all four non-thumb fingers are curled.
+- Holding pose: at least three fingers are curled and none are classified as extended. This tolerates one uncertain finger during a drag.
+- Palm orientation: the cross product of wrist-to-index-base and wrist-to-little-finger-base vectors defines a normal to the palm plane. Its normalized Z component is compared with the sign recorded when arming.
+- Pointer position: average image position of the wrist and four finger bases (landmarks 0, 5, 9, 13 and 17).
 
-The wrist and the bases of the index and little fingers define the palm plane. Its normal is compared with the orientation at activation. A closed fist turned edge-on pauses movement. Turn the back of the fist toward the camera for 150 ms to cancel the grab and disarm, including when no window is selected. Rotating within the image plane preserves the facing direction. Show the open palm toward the camera again to rearm.
+Arming requires an open palm with absolute normal Z of at least 0.4. Holding with relative facing below 0.25 freezes movement; a reversed fist with facing at most -0.4 can disarm. The thresholds are heuristics, not calibrated model-confidence scores, and need live camera validation.
 
-## Previous controls
+## Events and safety
 
-### Implemented in 0.0.7
+`GestureEngine` in [gestures.hpp](../include/wgr/gestures.hpp) emits ARM, DISARM, GRAB and POINTER events with BEGIN, UPDATE, END or CANCEL phases as applicable. A completed deliberate arm/disarm uses END; forced disarm uses CANCEL. Grab offsets are relative to the start of the grab. Image coordinates are normalized and unmirrored; mirroring for display and desktop motion is handled separately.
 
-Only diagnostic events, not OS actions. Open palm hold (350 ms) arms; fist hold (250 ms) disarms, and a fist immediately cancels an active pinch. Pinch starts at a thumb-index gap of at most 0.24 palm widths held for 80 ms and ends at at least 0.36 for 60 ms. Pinch update events report normalized unmirrored midpoint and displacement from the start. Loss, ambiguous multiple hands, a large wrist jump, confident handedness change or a gap over 200 ms cancels and disarms. The classifier uses four non-thumb fingers for open/fist geometry. Thresholds are provisional, not calibrated confidence estimates. Discrete arm/disarm use END (completed hold); forced disarm uses CANCEL. The preview remains unchanged.
+Tracking loss, multiple hands, invalid geometry, a large wrist jump, a confident handedness change or a gap over 200 ms cancels active input and disarms. The backend also stops a drag if window identity, focus or IPC checks fail. Window restoration is best-effort, particularly if the compositor disconnects or the process is interrupted.
 
-### Implemented in 0.0.8
+Only one control hand is supported. Two hands can be displayed with `--hands 2` but cannot be used for desktop control.
 
-Explicit `--window-control` maps a pinch to relative movement of the focused floating Hyprland window. Release or cancellation stops movement, without undoing completed movement. Target changes and IPC failures stop the current drag. Tiling, resize, workspace switching and pointer injection remain unimplemented.
+## Testing
 
-### Implemented in 0.0.9
+```sh
+c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
+/tmp/wgr-gesture-test
+```
 
-Five-finger gather replaces thumb-index pinch: maximum pairwise fingertip distance <=0.55 palm widths, fingertip centroid at least 0.95 palm widths from wrist, held 100 ms. Release at spread >=0.80 for 60 ms. Cursor uses palm center relative motion while armed; on grab the focused floating window must contain the cursor. The real pointer follows window displacement. No native cursor icon override or button injection. Thresholds require live calibration.
+For the complete registered test suite, use `ctest --test-dir build --output-on-failure` after building.
 
-### Implemented in 0.0.12
+## Not implemented yet
 
-Join the thumb, index and middle fingertips for 100 ms. Keep the ring or little fingertip apart from the cluster. Both outer fingers may bend. A fist always cancels immediately.
-
-Distances are measured in palm widths. Each of the two fingertips must be within 0.32 of the thumb. The total spread must be at most 0.42, the centroid at least 0.90 from the wrist, and at least one outer tip 0.40 or more from the centroid. Opening the palm also releases the grab after 60 ms. A hold allows spread below 0.52, reach of at least 0.80 and separation of at least 0.32.
-
-The start and end of the 100 ms interval must meet the stricter thresholds. A brief fluctuation within the hold range is tolerated during that interval. Once active, 60 ms outside the hold range ends the grab. Cursor motion uses the palm center. Thresholds still need camera validation.
+Workspace swipes, scrolling, clicking, window resizing, two-hand zoom, configurable gesture bindings and user calibration are future features, not available controls.
