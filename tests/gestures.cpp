@@ -17,14 +17,22 @@ Hand sample(int type) {
         h.landmarks[i+3]={x,type==2?0.48f:0.2f,0};
     }
     h.landmarks[4]=Point3{0.12f,0.45f,0};
-    if(type==1) for(int i:{4,8,12,16,20})h.landmarks[i]={0.5f,0.2f,0};
+    if(type==1) for(int i:{4,8,12})h.landmarks[i]={0.5f,0.2f,0};
     return h;
 }
 int main() {
     const auto open=sample(0), grab=sample(1), fist=sample(2);
     require(classify(open,1).open,"open geometry");
     require(classify(grab,1).gathered && !classify(grab,1).open,"grab geometry");
-    require(classify(fist,1).fist,"fist geometry");
+    require(classify(fist,1).fist && !classify(fist,1).gathered && !classify(fist,1).holding,"fist geometry");
+    auto five=grab;
+    five.landmarks[16]=five.landmarks[20]=five.landmarks[4];
+    require(!classify(five,1).gathered && !classify(five,1).holding,"five-finger gather rejected");
+    auto near=grab; near.landmarks[4].x+=0.11f;
+    require(!classify(near,1).gathered && classify(near,1).holding,"grab hysteresis");
+    auto world=grab; world.world_landmarks=grab.landmarks; world.has_world_landmarks=true;
+    for(auto& p:world.world_landmarks) {const auto x=p.x;p.x=-2*p.y;p.y=2*x;p.z*=2;}
+    require(classify(world,1.77f).gathered,"world pose rotation and scale");
     auto two=open; two.landmarks[4]=two.landmarks[8];
     require(!classify(two,1).gathered,"two-finger pinch ignored");
     require(!classify(Hand{},1).valid,"invalid geometry");
@@ -43,7 +51,7 @@ int main() {
     for(auto& p:moved.landmarks)p.x+=0.05f;
     frame(moved,780);
     require(events.back().phase==Phase::update && events.back().dx>0.049f,"grab displacement");
-    frame(open,800); frame(open,830); frame(open,860);
+    frame(five,800); frame(five,830); frame(five,860);
     require(events.back().phase==Phase::end && events.back().gesture==Gesture::grab,"grab end");
     frame(grab,900); frame(grab,1000);
     engine.observe({},1,1020,emit);

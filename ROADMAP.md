@@ -32,7 +32,16 @@ All milestones are proposed, not released.
 ## v0.0.9 — Five-finger grab and cursor
 - Add real cursor movement, five-finger grab and synchronized floating-window movement; live validation pending.
 
-## v0.0.10 — Background lifecycle
+## v0.0.10 — HD capture and sensitivity
+- Request 720p and expose sensitivity.
+
+## v0.0.11 — Native pointer focus
+- Use Wayland virtual pointer for free cursor movement.
+
+## v0.0.12 — Distinct grab pose
+- Three-finger tripod; tune against real hand poses.
+
+## Next — Background lifecycle
 - Add graceful shutdown, user service and explicit input safety boundaries.
 - Extend action routing and evaluate additional compositor backends.
 

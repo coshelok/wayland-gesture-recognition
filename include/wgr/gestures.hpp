@@ -37,7 +37,7 @@ constexpr std::string_view name(Phase p) {
 struct Pose {
     bool valid=false, open=false, fist=false;
     float spread=0, x=0, y=0;
-    bool gathered=false;
+    bool gathered=false, holding=false;
 };
 
 inline Pose classify(const Hand& h, float aspect) {
@@ -53,28 +53,35 @@ inline Pose classify(const Hand& h, float aspect) {
     const float palm=dist(points[5],points[17]);
     if (palm<1e-5f || !std::isfinite(palm)) return {};
     int extended=0, curled=0;
+    bool straight[4]{};
     for (int i=5;i<=17;i+=4) {
         const auto a=points[i], b=points[i+1], c=points[i+3];
         const float u=dist(a,b), v=dist(c,b);
         if (u<1e-5f || v<1e-5f) return {};
         const float cosine=((a.x-b.x)*(c.x-b.x)+(a.y-b.y)*(c.y-b.y)+(a.z-b.z)*(c.z-b.z))/(u*v);
         const float reach=dist(c,points[0])/std::max(dist(a,points[0]),1e-5f);
-        if (cosine<-0.75f && reach>1.15f) ++extended;
+        straight[(i-5)/4]=cosine<-0.75f && reach>1.15f;
+        if (straight[(i-5)/4]) ++extended;
         if (cosine>-0.35f || reach<1.02f) ++curled;
     }
-    constexpr int tips[]={4,8,12,16,20};
+    // Three-finger tripod: thumb, index and middle meet; at least one
+    // of ring and little fingers stays extended and away from the cluster.
+    constexpr int tips[]={4,8,12};
     float spread=0;
     Point3 center{};
     for(int i:tips) {
-        center.x+=points[i].x/5; center.y+=points[i].y/5; center.z+=points[i].z/5;
+        center.x+=points[i].x/3; center.y+=points[i].y/3; center.z+=points[i].z/3;
         for(int j:tips) spread=std::max(spread,dist(points[i],points[j])/palm);
     }
     const float reach=dist(center,points[0])/palm;
-    const bool gathered=spread<=0.55f && reach>=0.95f;
+    const float separation=std::max(straight[2]?dist(points[16],center)/palm:0.0f,
+                                    straight[3]?dist(points[20],center)/palm:0.0f);
+    const bool gathered=spread<=0.30f && reach>=0.95f && separation>=0.45f;
+    const bool holding=spread<0.45f && reach>=0.80f && separation>=0.32f;
     float x=0,y=0;
     for(int i:{0,5,9,13,17}) {x+=h.landmarks[i].x/5;y+=h.landmarks[i].y/5;}
-    if (!std::isfinite(spread) || !std::isfinite(reach) || !std::isfinite(x) || !std::isfinite(y)) return {};
-    return {true,extended==4 && spread>0.80f,curled==4 && !gathered,spread,x,y,gathered};
+    if (!std::isfinite(spread) || !std::isfinite(reach) || !std::isfinite(separation) || !std::isfinite(x) || !std::isfinite(y)) return {};
+    return {true,extended==4 && spread>0.45f,curled==4,spread,x,y,gathered,holding};
 }
 
 // One control hand only. Multiple hands, invalid geometry and tracking loss
@@ -130,7 +137,7 @@ public:
             return;
         }
         last_pose_=pose;
-        if (held(pose.spread>=0.80f,release_since_,ms,60)) {
+        if (held(!pose.holding,release_since_,ms,60)) {
             emit(event(Phase::end,ms,pose));
             grabbing_=false; release_since_=grab_since_=-1;
         } else if (release_since_<0) {

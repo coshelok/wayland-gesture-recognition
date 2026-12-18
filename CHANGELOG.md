@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.12 — Three-finger grab
+
+- Replace five-finger gather with thumb/index/middle tripod and a separate extended ring or little finger.
+- Fist recognition no longer depends on the grab-distance heuristic; keep cancellation priority and separate entry/hold thresholds.
+- Add synthetic regression tests for two/five-finger poses, fist exclusion, hysteresis and rotation/scale.
+- No new dependencies. Live camera validation pending.
+
 ## 0.0.11 — Native pointer focus
 
 - Use relative virtual-pointer events for free cursor movement instead of IPC warps.

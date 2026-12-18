@@ -8,7 +8,7 @@ Proposed defaults; bindings are configurable.
 | Fist hold | Disarm and cancel | Discrete |
 | Horizontal swipe | Switch workspace | Continuous when supported |
 | Index pointing | Move pointer | Continuous |
-| Thumb-index pinch | Press or drag | Begin/update/end/cancel |
+| Three-finger tripod | Move floating window | Begin/update/end/cancel |
 | Two-finger motion | Scroll | Continuous |
 | Two-hand separation | Zoom | Experimental |
 
@@ -29,3 +29,7 @@ Explicit `--window-control` maps a pinch to relative movement of the focused flo
 ## Implemented in 0.0.9
 
 Five-finger gather replaces thumb-index pinch: maximum pairwise fingertip distance <=0.55 palm widths, fingertip centroid at least 0.95 palm widths from wrist, held 100 ms. Release at spread >=0.80 for 60 ms. Cursor uses palm center relative motion while armed; on grab the focused floating window must contain the cursor. The real pointer follows window displacement. No native cursor icon override or button injection. Thresholds require live calibration.
+
+## Implemented in 0.0.12
+
+The three-finger tripod replaces five-finger gather. Thumb, index and middle must form a cluster (maximum pairwise spread <=0.30 palm widths), its centroid must be at least 0.95 palm widths from the wrist, and a straight ring or little finger must be at least 0.45 palm widths from the cluster. Hold 100 ms to start. While active, hold thresholds relax to spread <0.45, reach >=0.80 and separation >=0.32. Failing hold thresholds for 60 ms ends the grab; a fist (all four non-thumb fingers curled) always cancels immediately. Cursor remains palm-centered. Thresholds are preliminary and subject to live testing.
