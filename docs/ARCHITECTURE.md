@@ -1,35 +1,69 @@
 # Architecture
 
-Proposed pipeline (0.0.6 uses SDL3 capture, adaptive MediaPipe inference and landmark filtering):
+This document describes the current implementation (0.0.12), not the planned architecture.
+
+## How WGR works
+
+WGR reads an image from the webcam, finds the hand and its 21 landmarks (joint positions), recognizes the gesture and optionally moves the desktop cursor or a window.
 
 ```mermaid
 flowchart TD
- A[Camera capture] --> B[Hand landmark inference]
- B --> C[Normalization and filtering]
- C --> D[Gesture state machine]
- D --> E[Action router]
- E --> F[Portal and libei backend]
- E --> G[Compositor-specific backend]
- H[Qt settings UI] <--> I[User daemon]
- I --> D
- I --> E
+    A[SDL3 camera] --> B[RGB24 frame]
+    B --> C[MediaPipe Hand Landmarker]
+    R[Adaptive inference rate] --> C
+    C --> D[Raw hand landmarks]
+    D --> E[Gesture engine]
+    D --> F[Optional preview smoothing]
+    B --> G[SDL3 preview]
+    F --> G
+    E --> H[Gesture events]
+    H --> I[Optional terminal log]
+    H --> J[Window controller - opt-in]
+    J --> K[Motion smoothing and limits]
+    K --> L[Wayland virtual pointer]
+    K --> M[Hyprland IPC]
 ```
 
-## Component boundaries
+All of these steps currently run in the main loop, not in separate worker threads or a background daemon. There is no general action router, Qt settings UI or portal/libei backend yet.
 
-| Component | Responsibility |
+## Source files
+
+The `src/` directory contains C++ implementations. The `include/wgr/` directory contains header files (`.hpp`): declarations, shared data types and, for some modules, the implementation itself.
+
+| File | What it does |
 |---|---|
-| Capture | SDL3 RGB24 camera capture; discard stale queued frames |
-| Tracking | MediaPipe VIDEO mode; idle scheduling up to 10 Hz, full capture rate when a hand is visible |
-| Motion | Speed-adaptive EMA for image landmarks; palm-relative features and calibration planned |
-| Gestures | Idle, candidate, active, end and cancel transitions |
-| Router | Profiles, capability checks and action mapping |
-| Backends | Authorized input and compositor-specific operations |
-| Daemon | Lifecycle, configuration, diagnostics and resource cleanup |
-| UI | Camera preview, gesture mapping and calibration |
+| [src/main.cpp](../src/main.cpp) | Starts the application, reads frames, calls the detector, dispatches events and updates the preview and statistics. |
+| [src/settings.cpp](../src/settings.cpp), [settings.hpp](../include/wgr/settings.hpp) | Parse command-line options and store application settings. |
+| [src/camera.cpp](../src/camera.cpp), [camera.hpp](../include/wgr/camera.hpp) | Select and open a webcam, discard stale frames and convert images to RGB24. |
+| [frame.hpp](../include/wgr/frame.hpp) | Shared image and point data types. |
+| [src/hand_landmarker.cpp](../src/hand_landmarker.cpp), [hand_landmarker.hpp](../include/wgr/hand_landmarker.hpp) | Wrap the native MediaPipe C API and return hand landmarks. |
+| [tracking.hpp](../include/wgr/tracking.hpp) | Adaptive inference scheduling and landmark smoothing. |
+| [gestures.hpp](../include/wgr/gestures.hpp) | Classify hand poses, maintain gesture state and emit events. |
+| [window_control.hpp](../include/wgr/window_control.hpp) | Translate gesture events into pointer and window movement; define the backend interface. |
+| [src/hyprland.cpp](../src/hyprland.cpp) | Communicate with the Hyprland Unix socket, check window identity and move or float windows. |
+| [src/virtual_pointer.cpp](../src/virtual_pointer.cpp), [virtual_pointer.hpp](../include/wgr/virtual_pointer.hpp) | Move the real cursor using the Wayland virtual pointer protocol. |
+| [src/preview.cpp](../src/preview.cpp), [preview.hpp](../include/wgr/preview.hpp) | Draw the camera image and hand skeleton in an optional SDL3 window. |
+| [tests/](../tests/) | Independent tests for tracking, gestures and window-control logic. |
+| [CMakeLists.txt](../CMakeLists.txt) | Configure dependencies, build the executable and register tests. |
 
-Capture and inference should not block desktop input dispatch. Use monotonic timestamps and bounded queues; discard stale frames. Backends expose capabilities rather than pretending all compositors support the same events. On tracking loss or disconnect, cancel active gestures and release held buttons. Keep inference and gesture recognition independent of Qt and compositor APIs.
+## Reading the code for the first time
 
-Use C++23, CMake/Ninja, native MediaPipe Tasks C API with SDL3 capture and optional preview, Qt 6/QML, JSON and GoogleTest. Evaluate libei/portal first and native IPC or plugins when necessary. A custom protocol is optional research, not a prerequisite.
+Start with `main.cpp`. Ignore the setup and statistics initially; look for the main loop and calls to `camera.read()`, `detector->detect()`, `gestures.observe()` and `preview->draw()`. Then read `gestures.hpp` to see how landmark positions become gesture events. Finally read `window_control.hpp` to understand what those events do.
 
-In 0.0.11 the Hyprland backend uses `zwlr_virtual_pointer_v1` for free pointer motion and the compositor's IPC for relative floating-window movement. Focus follows the compositor's settings; no global config changes or simulated button presses are performed.
+You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memory management to follow the basic gesture logic. Those details are isolated in the corresponding modules. For a small first change, try reading the default options in `settings.hpp` or the gesture timing rules in `gestures.hpp`.
+
+## Important implementation details
+
+- Camera capture uses SDL3. The default chooses the highest native pixel count, with the closest requested FPS as a tie-breaker. Explicit dimensions request a scaled output. Frames are converted to RGB24.
+- MediaPipe runs locally in VIDEO mode on the CPU. Input timestamps increase monotonically. Image landmarks are normalized; world landmarks are in meters.
+- Adaptive inference searches at up to 10 Hz when no hand is detected, runs on received frames while a hand is detected and keeps full-rate inference for 400 ms after loss. This does not change the physical camera rate.
+- Pose classification uses raw landmarks. The optional preview uses a speed-adaptive exponential moving average (EMA) to reduce jitter. Desktop motion is filtered independently.
+- Gesture events carry a gesture type, phase, timestamp and, when relevant, position, displacement and palm-facing value. Only one hand can control input.
+- The window controller is independent of the compositor implementation. The Hyprland backend currently uses the Wayland virtual pointer for free cursor movement and native Hyprland IPC for window dragging and cursor movement during a drag.
+- All desktop input is opt-in. The preview is disabled in window-control mode so it does not steal focus. There is no simulated mouse-button drag.
+
+## Dependencies and limitations
+
+C++23, CMake/Ninja, SDL3, native MediaPipe Tasks C API and Wayland client/protocol tools are the current build stack. OpenCV, Python, ONNX, Qt and libei are not required by the current application. The preview can be excluded at build time.
+
+The main loop is synchronous. Actual camera FPS, inference FPS, CPU/RAM use, dispatch latency and live compositor behavior still need measurement. See [Compatibility](COMPATIBILITY.md) and [Roadmap](../ROADMAP.md) for limitations and future plans.
