@@ -58,6 +58,8 @@ std::optional<std::string> request(const std::string& path,const std::string& co
         if(!ready(fd.value,POLLOUT,deadline)) return {};
         const auto n=send(fd.value,command.data()+sent,command.size()-sent,MSG_NOSIGNAL);
         if(n<0 && (errno==EINTR || errno==EAGAIN || errno==EWOULDBLOCK)) continue;
+        if(n<0 && (errno==EACCES || errno==EPERM))
+            throw std::runtime_error("Hyprland IPC write denied: "+std::string(std::strerror(errno)));
         if(n<=0) return {};
         sent+=static_cast<std::size_t>(n);
     }
@@ -165,6 +167,8 @@ private:
     bool dispatch(const std::string& legacy,const std::string& lua) {
         const auto first=request(path_,mode_==Mode::legacy?legacy:lua);
         if(!first) {std::cerr<<"WGR: IPC timed out or disconnected\n";return false;}
+        if(first->find("Permission denied")!=std::string::npos || first->find("permission denied")!=std::string::npos)
+            throw std::runtime_error("Hyprland refused IPC dispatch: "+*first);
         if(trim(*first)=="ok") {
             if(mode_==Mode::unknown) mode_=Mode::lua;
             return true;
@@ -192,8 +196,13 @@ std::unique_ptr<WindowBackend> make_hyprland_backend() {
     if(!runtime || !*runtime || !instance || !*instance)
         throw std::runtime_error("Window control currently requires a Hyprland session");
     std::string path=std::string(runtime)+"/hypr/"+instance+"/.socket.sock";
-    if(!request(path,"/version"))
-        throw std::runtime_error("Cannot contact Hyprland IPC");
+    const auto version=request(path,"/version");
+    if(!version || version->empty())
+        throw std::runtime_error("Cannot contact Hyprland IPC: "+path);
+    const auto cursor=request(path,"/cursorpos");
+    if(!cursor || !parse_xy(trim(*cursor)))
+        throw std::runtime_error("Hyprland cursorpos unavailable: "+(cursor?*cursor:std::string("IPC timeout"))+
+            ". Check hyprctl cursorpos as the logged-in user.");
     return std::make_unique<Hyprland>(std::move(path));
 }
 }

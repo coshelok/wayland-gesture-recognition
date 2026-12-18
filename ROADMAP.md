@@ -29,7 +29,10 @@ All milestones are proposed, not released.
 ## v0.0.8 — Window control
 - Experimental Hyprland floating-window movement; test on the target compositor.
 
-## v0.0.9 — Background lifecycle
+## v0.0.9 — Five-finger grab and cursor
+- Add real cursor movement, five-finger grab and synchronized floating-window movement; live validation pending.
+
+## v0.0.10 — Background lifecycle
 - Add graceful shutdown, user service and explicit input safety boundaries.
 - Extend action routing and evaluate additional compositor backends.
 
