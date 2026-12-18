@@ -48,7 +48,9 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 
 ## Reading the code for the first time
 
-Start with the main loop in `main.cpp`. Follow the calls to `camera.read()`, `detector->detect()`, `gestures.observe()` and `preview->draw()`. To trace a fist grab, follow these steps.
+Start with `main()` at the bottom of [src/main.cpp](../src/main.cpp). It selects a mode based on the command-line options. The `--camera-only` mode calls `run_camera()` with a null detector. Normal recognition creates a hand detector first. The `--self-test` mode tests the detector on blank frames without opening a camera.
+
+In `run_camera()`, follow the calls to `camera.read()`, `detector->detect()`, `gestures.observe()` and `preview->draw()`. To trace a fist grab, follow these steps.
 
 1. In `pose.hpp`, `classify()` checks whether all four non-thumb fingers are curled in the current frame.
 2. In `gestures.hpp`, `GestureEngine::observe()` checks which hand is in view. Once control is armed, `handle_turn()` can pause or stop motion. Otherwise `update_pointer()` starts a grab after 100 ms of a closed fist, and `update_grab()` handles movement and release on subsequent frames.

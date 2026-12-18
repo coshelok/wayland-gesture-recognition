@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.35 LANGUAGES C CXX)
+project(WGR VERSION 0.0.36 LANGUAGES C CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -64,6 +64,8 @@ if(BUILD_TESTING)
     target_compile_features(wgr_window_test PRIVATE cxx_std_23)
     add_test(NAME window_control_logic COMMAND wgr_window_test)
     add_test(NAME cli_help COMMAND wgr --help)
+    # Parse both flags before --help exits without opening a camera or connecting to Hyprland.
+    add_test(NAME cli_window_control_args COMMAND wgr --window-control --stats --help)
     add_test(NAME cli_version COMMAND wgr -h)
     string(REPLACE "." "[.]" version_pattern "${PROJECT_VERSION}")
     set_tests_properties(cli_version PROPERTIES PASS_REGULAR_EXPRESSION "^WGR ${version_pattern} ")

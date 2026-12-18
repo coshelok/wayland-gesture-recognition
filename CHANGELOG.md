@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.36 — Startup and camera loop
+
+- Separate startup mode selection from the camera loop. Move the detector self-test, camera format output and gesture logging into named functions.
+- Check that the command-line parser accepts `--window-control --stats` without requiring a live Hyprland session.
+
 ## 0.0.35 — Pointer and window movement
 
 - Separate pointer movement, grab setup and window movement in `WindowControl`. Release and cancellation still share the same cleanup.
