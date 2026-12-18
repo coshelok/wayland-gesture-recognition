@@ -5,6 +5,7 @@
 #include <memory>
 
 namespace wgr {
+
 struct CameraConfig {
     int index = 0;
     // With both dimensions omitted, select a native capture mode.
@@ -24,8 +25,11 @@ public:
     // Nonblocking. Discards queued stale frames instead of accumulating latency.
     bool read();
     RgbFrame frame() const;
+
     std::uint64_t conversion_drops() const { return conversion_drops_; }
+
     SDL_CameraID id() const { return id_; }
+
     int permission() const;
     bool format(SDL_CameraSpec& spec) const;
     static void list_devices();
@@ -39,4 +43,4 @@ private:
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgb_{nullptr, &SDL_DestroySurface};
     void release_frame();
 };
-}
+} // namespace wgr

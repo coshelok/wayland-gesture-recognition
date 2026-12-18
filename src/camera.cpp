@@ -7,12 +7,15 @@
 #include <string>
 
 namespace wgr {
+
 namespace {
 using CameraList = std::unique_ptr<SDL_CameraID, decltype(&SDL_free)>;
 
 CameraList devices(int& count) {
     CameraList list(SDL_GetCameras(&count), &SDL_free);
-    if (!list) throw std::runtime_error(std::string("List cameras: ") + SDL_GetError());
+    if (!list) {
+        throw std::runtime_error(std::string("List cameras: ") + SDL_GetError());
+    }
     return list;
 }
 
@@ -20,29 +23,35 @@ SDL_Camera* open_native(SDL_CameraID id, int fps) {
     int count = 0;
     std::unique_ptr<SDL_CameraSpec*, decltype(&SDL_free)> modes(
         SDL_GetCameraSupportedFormats(id, &count), &SDL_free);
-    if (!modes) throw std::runtime_error(std::string("List camera modes: ") + SDL_GetError());
+    if (!modes) {
+        throw std::runtime_error(std::string("List camera modes: ") + SDL_GetError());
+    }
 
-    const SDL_CameraSpec* best = nullptr;
-    std::int64_t best_area = 0;
-    double best_error = std::numeric_limits<double>::infinity();
+    const SDL_CameraSpec* selected_mode = nullptr;
+    std::int64_t selected_pixel_count = 0;
+    double best_fps_error = std::numeric_limits<double>::infinity();
     for (int i = 0; i < count; ++i) {
         const auto* mode = modes.get()[i];
-        if (mode->width <= 0 || mode->height <= 0) continue;
-        const auto area = static_cast<std::int64_t>(mode->width) * mode->height;
-        const double error = mode->framerate_denominator > 0 && mode->framerate_numerator > 0
-            ? std::abs(double(mode->framerate_numerator) / mode->framerate_denominator - fps)
-            : std::numeric_limits<double>::infinity();
-        if (area > best_area || (area == best_area && error < best_error)) {
-            best = mode;
-            best_area = area;
-            best_error = error;
+        if (mode->width <= 0 || mode->height <= 0) {
+            continue;
+        }
+        const auto pixel_count = static_cast<std::int64_t>(mode->width) * mode->height;
+        const double fps_error =
+            mode->framerate_denominator > 0 && mode->framerate_numerator > 0
+                ? std::abs(double(mode->framerate_numerator) / mode->framerate_denominator - fps)
+                : std::numeric_limits<double>::infinity();
+        if (pixel_count > selected_pixel_count ||
+            (pixel_count == selected_pixel_count && fps_error < best_fps_error)) {
+            selected_mode = mode;
+            selected_pixel_count = pixel_count;
+            best_fps_error = fps_error;
         }
     }
     // Some devices expose no modes before permission is granted. A null
     // request lets SDL open the device in its own native format.
-    return SDL_OpenCamera(id, best);
+    return SDL_OpenCamera(id, selected_mode);
 }
-}
+} // namespace
 
 void Camera::list_devices() {
     int count = 0;
@@ -51,19 +60,23 @@ void Camera::list_devices() {
         const char* name = SDL_GetCameraName(list.get()[i]);
         std::cout << i << ": " << (name ? name : "Unknown camera") << '\n';
     }
-    if (count == 0) std::cout << "No cameras found\n";
+    if (count == 0) {
+        std::cout << "No cameras found\n";
+    }
 }
 
 Camera::Camera(const CameraConfig& config) {
     int count = 0;
     const auto list = devices(count);
-    if (config.index < 0 || config.index >= count)
+    if (config.index < 0 || config.index >= count) {
         throw std::runtime_error("Camera index unavailable. Run wgr --list-cameras.");
+    }
     id_ = list.get()[config.index];
     if (!config.width && !config.height) {
         camera_ = open_native(id_, config.fps);
-        if (camera_)
+        if (camera_) {
             std::cout << "Native camera capture (1:1), target " << config.fps << " FPS\n";
+        }
     } else {
         SDL_CameraSpec desired{};
         desired.format = SDL_PIXELFORMAT_RGB24;
@@ -73,12 +86,14 @@ Camera::Camera(const CameraConfig& config) {
         desired.framerate_numerator = config.fps;
         desired.framerate_denominator = 1;
         camera_ = SDL_OpenCamera(id_, &desired);
-        if (camera_)
-            std::cout << "Requested camera: " << desired.width << 'x' << desired.height
-                      << " @ " << config.fps << " FPS\n";
+        if (camera_) {
+            std::cout << "Requested camera: " << desired.width << 'x' << desired.height << " @ "
+                      << config.fps << " FPS\n";
+        }
     }
-    if (!camera_)
+    if (!camera_) {
         throw std::runtime_error(std::string("Open camera: ") + SDL_GetError());
+    }
 }
 
 void Camera::release_frame() {
@@ -90,17 +105,23 @@ void Camera::release_frame() {
 
 Camera::~Camera() {
     release_frame();
-    if (camera_) SDL_CloseCamera(camera_);
+    if (camera_) {
+        SDL_CloseCamera(camera_);
+    }
 }
 
 bool Camera::read() {
     release_frame();
     frame_ = SDL_AcquireCameraFrame(camera_, nullptr);
-    if (!frame_) return false;
+    if (!frame_) {
+        return false;
+    }
     // SDL owns the queue. Keep only the newest available frame; bound the drain.
     for (int i = 0; i < 8; ++i) {
         SDL_Surface* newer = SDL_AcquireCameraFrame(camera_, nullptr);
-        if (!newer) break;
+        if (!newer) {
+            break;
+        }
         release_frame();
         frame_ = newer;
     }
@@ -108,11 +129,14 @@ bool Camera::read() {
     if (frame_->format != SDL_PIXELFORMAT_RGB24) {
         if (!rgb_ || rgb_->w != frame_->w || rgb_->h != frame_->h) {
             rgb_.reset(SDL_CreateSurface(frame_->w, frame_->h, SDL_PIXELFORMAT_RGB24));
-            if (!rgb_) throw std::runtime_error(std::string("Create RGB frame: ") + SDL_GetError());
+            if (!rgb_) {
+                throw std::runtime_error(std::string("Create RGB frame: ") + SDL_GetError());
+            }
         }
         if (!SDL_ConvertPixelsAndColorspace(frame_->w, frame_->h, frame_->format,
-                SDL_GetSurfaceColorspace(frame_), 0, frame_->pixels, frame_->pitch,
-                rgb_->format, SDL_COLORSPACE_SRGB, 0, rgb_->pixels, rgb_->pitch)) {
+                                            SDL_GetSurfaceColorspace(frame_), 0, frame_->pixels,
+                                            frame_->pitch, rgb_->format, SDL_COLORSPACE_SRGB, 0,
+                                            rgb_->pixels, rgb_->pitch)) {
             // A damaged packet can leave the RGB buffer partially written.
             // Treat it like a missing frame so the tracking timeout still runs.
             ++conversion_drops_;
@@ -130,16 +154,18 @@ bool Camera::read() {
 }
 
 RgbFrame Camera::frame() const {
-    if (!frame_) return {};
+    if (!frame_) {
+        return {};
+    }
     const auto* source = frame_->format == SDL_PIXELFORMAT_RGB24 ? frame_ : rgb_.get();
-    return {static_cast<const std::uint8_t*>(source->pixels),
-            source->w, source->h, source->pitch};
+    return {static_cast<const std::uint8_t*>(source->pixels), source->w, source->h, source->pitch};
 }
 
 int Camera::permission() const {
     return static_cast<int>(SDL_GetCameraPermissionState(camera_));
 }
+
 bool Camera::format(SDL_CameraSpec& spec) const {
     return SDL_GetCameraFormat(camera_, &spec);
 }
-}
+} // namespace wgr
