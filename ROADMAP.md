@@ -1,69 +1,38 @@
 # Roadmap
 
-All milestones are proposed, not released.
+The current development version is 0.0.12. Implemented does not mean fully tested or released as a stable version.
 
-## v0.0.1 — Camera preview
-- Implement camera capture, preview and FPS diagnostics.
-- Verify build and webcam operation on target hardware (confirmed by project owner).
+## Implemented milestones
 
-## v0.0.2 — Palm detection
-- Integrate FP32 palm ONNX model and display detections (confirmed by project owner).
+| Version | Main change |
+|---|---|
+| 0.0.1 | Camera preview and FPS diagnostics |
+| 0.0.2 | ONNX palm detection |
+| 0.0.3 | 21-point hand landmark prototype |
+| 0.0.4 | Native MediaPipe video tracking |
+| 0.0.5 | SDL3 camera/preview instead of OpenCV |
+| 0.0.6 | Adaptive inference and landmark smoothing |
+| 0.0.7 | Gesture engine and cancellation tests |
+| 0.0.8 | Experimental Hyprland floating-window movement |
+| 0.0.9 | Five-finger grab prototype and cursor movement |
+| 0.0.10 | Higher-resolution capture and sensitivity controls |
+| 0.0.11 | Native Wayland virtual pointer for free cursor motion |
+| 0.0.12 | Fist grab, turn-to-stop disarming, temporary floating of tiled windows, native camera mode selection and separate CLI settings module |
 
-## v0.0.3 — Hand landmarks
-- Integrate 21-point hand pose model using palm regions (implementation; validation pending).
+Some older gesture prototypes have been replaced. For the actual controls, read [Gestures](docs/GESTURES.md). Live validation of the current implementation and performance benchmarks are still pending.
 
-## v0.0.4 — Native MediaPipe
-- Replace the OpenCV DNN pipeline with MediaPipe video tracking (implementation; validation pending).
-- Benchmark against v0.0.3.
+## Next priorities (proposed)
 
-## v0.0.5 — Minimal dependencies and camera pipeline
-- Replace OpenCV with SDL3; request 30 FPS and benchmark actual throughput.
-- Keep preview optional and remove diagnostic overlays.
+- Validate the current gestures, camera modes, pointer motion and window grabs on real hardware.
+- Improve code readability for new C++ contributors without removing functionality or adding unnecessary dependencies.
+- Measure processed FPS, inference rate, latency, CPU and memory usage.
+- Add graceful shutdown and improve restoration of temporary window state.
 
-## v0.0.6 — Motion filtering and adaptive rate
-- Add speed-adaptive normalized landmark smoothing and idle inference scheduling; benchmark on target hardware.
+## Future milestones (proposed)
 
-## v0.0.7 — Gesture engine prototype
-- Implement initial pose and pinch state machines with loss cancellation and tests; tune on live camera.
+- Gesture engine: calibration, configurable bindings, additional static and dynamic gestures, recorded landmark-sequence tests.
+- Wayland integration: capability checks, additional desktop actions, evaluate portal/libei and compositor-specific backends.
+- User experience: session service, optional autostart, settings UI, diagnostics and profiles.
+- Stable release: validate supported environments, recovery, latency and false activations; package dependencies and finalize project and asset licensing.
 
-## v0.0.8 — Window control
-- Experimental Hyprland floating-window movement; test on the target compositor.
-
-## v0.0.9 — Five-finger grab and cursor
-- Add real cursor movement, five-finger grab and synchronized floating-window movement; live validation pending.
-
-## v0.0.10 — HD capture and sensitivity
-- Request 720p and expose sensitivity.
-
-## v0.0.11 — Native pointer focus
-- Use Wayland virtual pointer for free cursor movement.
-
-## v0.0.12 — Distinct grab pose
-- Three-finger tripod; tune against real hand poses.
-
-## Next — Background lifecycle
-- Add graceful shutdown, user service and explicit input safety boundaries.
-- Extend action routing and evaluate additional compositor backends.
-
-## v0.1 — Vision prototype
-- Capture timestamped camera frames.
-- Validate the official MediaPipe hand task and verify model licensing.
-- Visualize landmarks and benchmark inference.
-
-## v0.2 — Gesture engine
-- Normalize and filter landmarks; implement static poses and swipe/pinch state machines.
-- Add explicit activation, confidence thresholds and cancellation.
-- Test recorded landmark sequences without retaining video.
-
-## v0.3 — Wayland integration
-- Probe portal/libei capabilities and Hyprland IPC.
-- Deliver discrete desktop actions and pointer input where authorized.
-- Evaluate continuous gesture delivery; document compositor-specific gaps.
-
-## v0.4 — User experience
-- Add Qt/QML settings, calibration, profiles and diagnostics.
-- Experiment with custom gestures using DTW.
-
-## v1.0 — Stable release
-- Validate supported environments, latency, false activations and recovery.
-- Package dependencies and publish installation and privacy documentation.
+No dates or future version numbers are commitments.
