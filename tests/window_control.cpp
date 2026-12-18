@@ -41,7 +41,30 @@ struct Fake : WindowBackend {
     }
 };
 
+void test_grab_without_window() {
+    Fake backend;
+    backend.current.reset();
+    WindowControl control(backend, 1000, false, false);
+    control.on_event({Gesture::arm, Phase::end, 0});
+    control.on_event({Gesture::grab, Phase::begin, 50});
+
+    // A window that appears after the grab began must stay in place.
+    backend.current = WindowTarget{"0x456", 456};
+    control.on_event({Gesture::grab, Phase::update, 100, 0, 0, .1f, 0});
+    control.on_event({Gesture::pointer, Phase::update, 150, .2f, .2f});
+    control.on_event({Gesture::pointer, Phase::update, 200, .3f, .2f});
+    control.on_event({Gesture::grab, Phase::end, 250});
+    require(backend.move_calls == 0 && backend.finishes == 0, "no window acquired mid-grab");
+    require(backend.cursor_x == 0, "ignore free pointer movement during a grab");
+
+    control.on_event({Gesture::pointer, Phase::update, 300, .5f, .2f});
+    require(backend.cursor_x == 0, "first pointer sample after release sets a new origin");
+    control.on_event({Gesture::pointer, Phase::update, 350, .52f, .2f});
+    require(backend.cursor_x == 20, "resume pointer movement after release");
+}
+
 int main() {
+    test_grab_without_window();
     Fake backend;
     WindowControl control(backend, 1000, true, false);
     auto grab = [&](Phase phase, int time_ms, float offset_x = 0, float offset_y = 0) {

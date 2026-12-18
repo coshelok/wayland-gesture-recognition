@@ -51,60 +51,73 @@ public:
             return;
         }
         if (event.gesture == Gesture::pointer && !grabbing_) {
-            if (!std::isfinite(event.x) || !std::isfinite(event.y)) {
-                reset_pointer();
-                return;
-            }
-            if (!has_pointer_reference_ || event.timestamp_ms - last_sample_ms_ > 200) {
-                filtered_x_ = event.x;
-                pointer_reference_x_ = filtered_x_;
-                filtered_y_ = event.y / frame_aspect_;
-                pointer_reference_y_ = filtered_y_;
-                has_pointer_reference_ = true;
-                last_sample_ms_ = event.timestamp_ms;
-                last_move_ms_ = last_sample_ms_;
-                return;
-            }
-            filter_motion(event.x, event.y / frame_aspect_, event.timestamp_ms);
-            if (event.timestamp_ms - last_move_ms_ < 30) {
-                return;
-            }
-            const int dx = clamp_step((filtered_x_ - pointer_reference_x_) * horizontal_gain());
-            const int dy = clamp_step((filtered_y_ - pointer_reference_y_) * gain_);
-            if (std::abs(dx) < 2 && std::abs(dy) < 2) {
-                return;
-            }
-            last_move_ms_ = event.timestamp_ms;
-            if (!backend_.pointer(dx, dy)) {
-                reset_pointer();
-                return;
-            }
-            pointer_reference_x_ += dx / horizontal_gain();
-            pointer_reference_y_ += dy / gain_;
+            move_pointer(event);
             return;
         }
         if (event.gesture != Gesture::grab) {
             return;
         }
-        if (event.phase == Phase::end || event.phase == Phase::cancel) {
-            finish_grab();
-            return;
+
+        switch (event.phase) {
+        case Phase::begin: begin_grab(event.timestamp_ms); break;
+        case Phase::update: move_window(event); break;
+        case Phase::end:
+        case Phase::cancel: finish_grab(); break;
         }
-        if (event.phase == Phase::begin) {
-            if (grabbing_) {
-                finish_grab();
-            }
-            grabbing_ = true;
-            target_ = backend_.focused_floating();
-            applied_drag_y_ = 0;
-            applied_drag_x_ = 0;
-            filtered_y_ = 0;
-            filtered_x_ = 0;
-            last_sample_ms_ = event.timestamp_ms;
-            last_move_ms_ = last_sample_ms_;
+    }
+
+private:
+    void move_pointer(const GestureEvent& event) {
+        if (!std::isfinite(event.x) || !std::isfinite(event.y)) {
             reset_pointer();
             return;
         }
+        // After a gap, use the first sample as a new origin to avoid a cursor jump.
+        if (!has_pointer_reference_ || event.timestamp_ms - last_sample_ms_ > 200) {
+            filtered_x_ = event.x;
+            pointer_reference_x_ = filtered_x_;
+            filtered_y_ = event.y / frame_aspect_;
+            pointer_reference_y_ = filtered_y_;
+            has_pointer_reference_ = true;
+            last_sample_ms_ = event.timestamp_ms;
+            last_move_ms_ = last_sample_ms_;
+            return;
+        }
+        filter_motion(event.x, event.y / frame_aspect_, event.timestamp_ms);
+        if (event.timestamp_ms - last_move_ms_ < 30) {
+            return;
+        }
+        const int dx = pointer_step((filtered_x_ - pointer_reference_x_) * horizontal_gain());
+        const int dy = pointer_step((filtered_y_ - pointer_reference_y_) * gain_);
+        if (std::abs(dx) < 2 && std::abs(dy) < 2) {
+            return;
+        }
+        last_move_ms_ = event.timestamp_ms;
+        if (!backend_.pointer(dx, dy)) {
+            reset_pointer();
+            return;
+        }
+        pointer_reference_x_ += dx / horizontal_gain();
+        pointer_reference_y_ += dy / gain_;
+    }
+
+    void begin_grab(std::int64_t timestamp_ms) {
+        if (grabbing_) {
+            finish_grab();
+        }
+        // Ignore free pointer events until release, even if no window can be grabbed.
+        grabbing_ = true;
+        target_ = backend_.focused_floating();
+        applied_drag_x_ = 0;
+        applied_drag_y_ = 0;
+        filtered_x_ = 0;
+        filtered_y_ = 0;
+        last_sample_ms_ = timestamp_ms;
+        last_move_ms_ = timestamp_ms;
+        reset_pointer();
+    }
+
+    void move_window(const GestureEvent& event) {
         if (!grabbing_ || !target_ || !std::isfinite(event.dx) || !std::isfinite(event.dy)) {
             return;
         }
@@ -113,12 +126,8 @@ public:
         if (event.timestamp_ms - last_move_ms_ < 30) {
             return;
         }
-        const int desired_drag_x = static_cast<int>(
-            std::lround(std::clamp(filtered_x_ * horizontal_gain(), -2500.0f, 2500.0f)));
-        const int desired_drag_y =
-            static_cast<int>(std::lround(std::clamp(filtered_y_ * gain_, -2500.0f, 2500.0f)));
-        const int dx = std::clamp(desired_drag_x - applied_drag_x_, -80, 80);
-        const int dy = std::clamp(desired_drag_y - applied_drag_y_, -80, 80);
+        const int dx = drag_step(filtered_x_ * horizontal_gain(), applied_drag_x_);
+        const int dy = drag_step(filtered_y_ * gain_, applied_drag_y_);
         if (std::abs(dx) < 3 && std::abs(dy) < 3) {
             return;
         }
@@ -131,7 +140,6 @@ public:
         applied_drag_y_ += dy;
     }
 
-private:
     void finish_grab() noexcept {
         if (target_) {
             backend_.finish_grab();
@@ -153,7 +161,13 @@ private:
         filtered_y_ += smoothing_factor * (y - filtered_y_);
     }
 
-    static int clamp_step(float pixels) {
+    static int drag_step(float offset, int applied) {
+        const float bounded_offset = std::clamp(offset, -2500.0f, 2500.0f);
+        const int remaining = static_cast<int>(std::lround(bounded_offset)) - applied;
+        return std::clamp(remaining, -80, 80);
+    }
+
+    static int pointer_step(float pixels) {
         return static_cast<int>(std::lround(std::clamp(pixels, -80.0f, 80.0f)));
     }
 

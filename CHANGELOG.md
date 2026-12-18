@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.35 — Pointer and window movement
+
+- Separate pointer movement, grab setup and window movement in `WindowControl`. Release and cancellation still share the same cleanup.
+- Test that a grab without a target leaves other windows alone and pointer movement resumes after release.
+
 ## 0.0.34 — Gesture processing
 
 - Split hand tracking checks, activation, fist turns, pointer movement and dragging into small functions. Keep the same timing and event order.
