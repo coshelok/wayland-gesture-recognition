@@ -61,7 +61,6 @@ public:
                                           timestamp_ms - last_observation_ms_ > tracking_timeout_ms)) {
             cancel(timestamp_ms);
         }
-        last_observation_ms_ = timestamp_ms;
 
         if (hands.size() != 1) {
             cancel(timestamp_ms);
@@ -76,16 +75,18 @@ public:
         if (hand_changed(hand)) {
             cancel(timestamp_ms);
         }
-        wrist_ = wrist;
-        handedness_ = hand.handedness;
-        handedness_score_ = hand.handedness_score;
-        has_previous_hand_ = true;
 
         const auto pose = classify(hand, aspect);
         if (!pose.valid) {
             cancel(timestamp_ms);
             return;
         }
+
+        // A hand change clears the old timers. This frame starts the new hand's history.
+        last_observation_ms_ = timestamp_ms;
+        wrist_ = wrist;
+        handedness_ = hand.handedness;
+        handedness_score_ = hand.handedness_score;
 
         // A turn takes priority over both free movement and dragging.
         if (armed() && handle_turn(pose, timestamp_ms)) {
@@ -100,8 +101,7 @@ public:
     }
 
     void tick(std::int64_t timestamp_ms) {
-        if (last_observation_ms_ >= 0 && timestamp_ms - last_observation_ms_ > tracking_timeout_ms &&
-            (has_previous_hand_ || armed())) {
+        if (last_observation_ms_ >= 0 && timestamp_ms - last_observation_ms_ > tracking_timeout_ms) {
             cancel(timestamp_ms);
         }
     }
@@ -113,7 +113,6 @@ public:
         if (armed()) {
             emit_(GestureEvent{Gesture::disarm, Phase::cancel, timestamp_ms});
         }
-        has_previous_hand_ = false;
         state_ = State::disarmed;
         release_started_ms_ = -1;
         grab_started_ms_ = -1;
@@ -139,7 +138,7 @@ private:
     static constexpr float pause_facing_threshold = 0.25f;
 
     bool hand_changed(const Hand& hand) const {
-        if (!has_previous_hand_) {
+        if (last_observation_ms_ < 0) {
             return false;
         }
         const Point3 wrist = hand.landmarks[0];
@@ -238,7 +237,6 @@ private:
 
     EventHandler emit_;
     State state_ = State::disarmed;
-    bool has_previous_hand_ = false;
     std::int64_t last_observation_ms_ = -1;
     std::int64_t activation_started_ms_ = -1;
     std::int64_t turn_started_ms_ = -1;

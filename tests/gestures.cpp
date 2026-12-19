@@ -179,6 +179,16 @@ void test_hand_change(Hand open, Hand fist) {
                 events[2].phase == Phase::cancel && events[3].gesture == Gesture::disarm &&
                 events[3].phase == Phase::cancel,
             "a confident hand change cancels the grab before disarming");
+
+    // The left palm returns for one frame before the camera stalls.
+    engine.observe({open}, 1, 600);
+    engine.tick(850);
+    engine.observe({open}, 1, 900);
+    require(!engine.armed(), "a gap after switching hands resets the palm hold");
+    engine.observe({open}, 1, 999);
+    require(!engine.armed(), "wait for a fresh 100 ms hold after the gap");
+    engine.observe({open}, 1, 1000);
+    require(engine.armed(), "the new hand can arm after a full hold");
 }
 
 void test_pose_geometry(const Hand& open, const Hand& fist) {

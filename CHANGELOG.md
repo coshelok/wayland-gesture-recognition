@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.71 — Palm activation after a hand change
+
+- Fix unintended activation when tracking pauses for more than 200 ms just after a hand change. The returning palm must complete a fresh 100 ms hold.
+
 ## 0.0.70 — From hand landmarks to window movement
 
 - Add a runnable example and regression test that passes timed hand poses through gesture recognition and window control. It checks grabbing, movement, release and cancellation without a camera or desktop session.
