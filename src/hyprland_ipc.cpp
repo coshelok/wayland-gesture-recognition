@@ -24,7 +24,8 @@ struct Fd {
     }
 };
 
-// All stages share one deadline, including retries interrupted by a signal.
+// Connect, send and receive share one deadline. If a signal interrupts poll(),
+// recompute the remaining time so each retry uses only what is left.
 bool ready(int fd, short events, Clock::time_point deadline) {
     for (;;) {
         const auto ms =
@@ -37,6 +38,7 @@ bool ready(int fd, short events, Clock::time_point deadline) {
         if (ready_count < 0 && errno == EINTR) {
             continue;
         }
+        // Let the caller check errors and hangups. A closed peer can leave unread reply bytes.
         return ready_count > 0 && (socket_poll.revents & (events | POLLERR | POLLHUP));
     }
 }
@@ -56,7 +58,8 @@ bool connect_socket(int fd, sockaddr_un& addr, const std::string& path, Clock::t
     if (!ready(fd, POLLOUT, deadline)) {
         return false;
     }
-    // A writable socket can also mean the asynchronous connection failed.
+    // After EINPROGRESS, poll() wakes up on both success and failure.
+    // SO_ERROR gives the result of the connection attempt.
     int err = 0;
     socklen_t len = sizeof(err);
     return getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) == 0 && err == 0;
@@ -68,6 +71,8 @@ bool send_command(int fd, const std::string& command, Clock::time_point deadline
         if (!ready(fd, POLLOUT, deadline)) {
             return false;
         }
+        // A send can write only part of the command. Resume at the first unsent byte.
+        // MSG_NOSIGNAL lets us handle a broken connection here without a SIGPIPE signal.
         const auto bytes_sent = send(fd, command.data() + sent, command.size() - sent, MSG_NOSIGNAL);
         if (bytes_sent < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) {
             continue;
@@ -84,7 +89,8 @@ bool send_command(int fd, const std::string& command, Clock::time_point deadline
 }
 
 std::optional<std::string> read_reply(int fd, Clock::time_point deadline) {
-    // Hyprland answers a complete request and closes the connection.
+    // Hyprland closes the socket after replying. More data may follow a short read,
+    // so keep reading until recv() returns zero.
     std::string result;
     char buffer[4096];
     while (result.size() < reply_limit) {

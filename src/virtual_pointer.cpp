@@ -44,17 +44,16 @@ struct VirtualPointer::Impl {
         }
     }
 
-    // A round trip with a bounded wait, so a stalled compositor cannot
-    // indefinitely block camera processing or grab initiation.
+    // Wayland calls this after the compositor has processed all requests before sync().
     static void done(void* data, wl_callback*, std::uint32_t) { *static_cast<bool*>(data) = true; }
 
     using Clock = std::chrono::steady_clock;
     static constexpr auto sync_timeout = std::chrono::milliseconds(250);
 
-    // Every successful prepare_read must end in read_events or cancel_read.
-    // Retry an interrupted poll; the caller checks the same deadline again.
+    // A true result tells wait_for_sync() to keep going. Only done() confirms the sync.
     bool wait_for_events(Clock::time_point deadline, bool needs_flush) {
         if (wl_display_prepare_read(display) != 0) {
+            // Events are already queued. Let the caller dispatch them before waiting for more.
             return true;
         }
 
@@ -62,6 +61,7 @@ struct VirtualPointer::Impl {
                                       deadline - Clock::now()).count();
         short events = POLLIN;
         if (needs_flush) {
+            // The last flush hit EAGAIN. Wake up when the socket can accept more requests.
             events |= POLLOUT;
         }
         pollfd display_poll{wl_display_get_fd(display), events, 0};
@@ -72,6 +72,7 @@ struct VirtualPointer::Impl {
             return wl_display_read_events(display) >= 0;
         }
 
+        // Every prepared read must end in read_events() or cancel_read(), even on timeout.
         wl_display_cancel_read(display);
         if (ready_count < 0 && errno == EINTR) {
             return true;
@@ -80,8 +81,10 @@ struct VirtualPointer::Impl {
     }
 
     bool wait_for_sync(const bool& completed) {
+        // A stalled compositor must not block the camera loop indefinitely.
         const auto deadline = Clock::now() + sync_timeout;
         while (Clock::now() < deadline) {
+            // Reading queues events. Dispatching runs their callbacks and can set completed.
             if (wl_display_dispatch_pending(display) < 0) {
                 return false;
             }

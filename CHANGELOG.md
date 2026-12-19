@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.59 — System call explanations
+
+- Explain how WGR waits for Wayland callbacks, restores the V4L2 camera setting and handles partial Hyprland socket transfers. The runtime logic is unchanged.
+
 ## 0.0.58 — Camera loop resources
 
 - Store the window controller and preview directly in `CameraLoop` using `std::optional`. Create each object only when its mode is enabled and the first frame supplies the dimensions.
