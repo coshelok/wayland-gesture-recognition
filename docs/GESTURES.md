@@ -33,7 +33,9 @@ Arming requires an open palm with absolute normal Z of at least 0.4. Holding wit
 
 ## Events and safety
 
-`GestureEngine` in [gestures.hpp](../include/wgr/gestures.hpp) emits ARM, DISARM, GRAB and POINTER events with BEGIN, UPDATE, END or CANCEL phases as applicable. A completed deliberate arm/disarm uses END; forced disarm uses CANCEL. Grab offsets are relative to the start of the grab. Image coordinates are normalized and unmirrored; mirroring for display and desktop motion is handled separately.
+The terminal shows `ARMED` once the open palm has been held for 350 ms. Turning the fist to stop produces `DISARMED`. Tracking loss or another cancellation produces `DISARMED (automatic)`. With `--gestures` alone these messages describe the recognition state. Desktop input requires `--window-control`.
+
+Internally, `GestureEngine` in [gestures.hpp](../include/wgr/gestures.hpp) uses the END phase for a completed activation or deliberate stop and CANCEL for a forced stop. Grab offsets are relative to the start of the grab. Image coordinates are normalized and unmirrored. Display and desktop motion handle mirroring separately.
 
 Tracking loss, multiple hands, invalid geometry, a large wrist jump, a confident handedness change or a gap over 200 ms cancels active input and disarms. The backend also stops a drag if window identity, focus or IPC checks fail. Window restoration is best-effort, particularly if the compositor disconnects or the process is interrupted.
 

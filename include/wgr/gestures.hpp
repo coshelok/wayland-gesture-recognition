@@ -24,22 +24,20 @@ struct GestureEvent {
     float facing = 0;
 };
 
-constexpr std::string_view name(Gesture gesture) {
-    switch (gesture) {
-    case Gesture::arm: return "ARM";
-    case Gesture::disarm: return "DISARM";
-    case Gesture::grab: return "GRAB";
-    case Gesture::pointer: return "POINTER";
-    }
-    return "?";
-}
-
-constexpr std::string_view name(Phase phase) {
-    switch (phase) {
-    case Phase::begin: return "BEGIN";
-    case Phase::update: return "UPDATE";
-    case Phase::end: return "END";
-    case Phase::cancel: return "CANCEL";
+constexpr std::string_view gesture_label(const GestureEvent& event) {
+    // Completing the open-palm gesture starts control. Log the resulting state.
+    switch (event.gesture) {
+    case Gesture::arm: return "ARMED";
+    case Gesture::disarm:
+        return event.phase == Phase::cancel ? "DISARMED (automatic)" : "DISARMED";
+    case Gesture::pointer: return "POINTER UPDATE";
+    case Gesture::grab:
+        switch (event.phase) {
+        case Phase::begin: return "GRAB BEGIN";
+        case Phase::update: return "GRAB UPDATE";
+        case Phase::end: return "GRAB END";
+        case Phase::cancel: return "GRAB CANCEL";
+        }
     }
     return "?";
 }

@@ -63,8 +63,7 @@ void log_gesture(const wgr::GestureEvent& event, const wgr::Settings& settings) 
     if (!settings.gesture_log || (event.phase == wgr::Phase::update && !settings.gesture_updates)) {
         return;
     }
-    std::cout << "Gesture: " << wgr::name(event.gesture) << ' ' << wgr::name(event.phase) << " @ "
-              << event.timestamp_ms << " ms";
+    std::cout << "Gesture: " << wgr::gesture_label(event) << " @ " << event.timestamp_ms << " ms";
     if (event.gesture == wgr::Gesture::grab) {
         std::cout << " | x=" << event.x << " y=" << event.y << " dx=" << event.dx << " dy=" << event.dy
                   << " facing=" << event.facing;

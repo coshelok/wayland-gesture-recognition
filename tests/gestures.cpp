@@ -57,6 +57,7 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
             frame(open, start + elapsed_ms);
         }
         require(engine.armed() && events.back().gesture == Gesture::arm, "arm with open palm");
+        require(gesture_label(events.back()) == "ARMED", "log activation as ARMED");
     };
     auto back = flipped(fist);
     frame(fist, 0);
@@ -69,6 +70,7 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     frame(fist, 750);
     require(events.back().gesture == Gesture::grab && events.back().phase == Phase::begin,
             "grab with fist");
+    require(gesture_label(events.back()) == "GRAB BEGIN", "keep the grab start label");
     auto moved = fist;
     for (auto& point : moved.landmarks) {
         point.x += 0.05f;
@@ -78,6 +80,7 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     frame(moved, 1100);
     require(engine.armed() && events.back().phase == Phase::update && events.back().dx > 0.049f,
             "sustained fist drags without disarming");
+    require(gesture_label(events.back()) == "GRAB UPDATE", "keep the drag update label");
 
     auto sideways = fist;
     for (auto& point : sideways.landmarks) {
@@ -96,8 +99,10 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     frame(open, 1410);
     require(events.back().gesture == Gesture::grab && events.back().phase == Phase::end,
             "opening hand releases");
+    require(gesture_label(events.back()) == "GRAB END", "keep the release label");
     frame(open, 1450);
     require(events.back().gesture == Gesture::pointer, "pointer resumes after release");
+    require(gesture_label(events.back()) == "POINTER UPDATE", "keep the pointer update label");
 
     frame(back, 1500);
     frame(back, 1650);
@@ -105,6 +110,7 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
                 events.back().phase == Phase::end &&
                 events[events.size() - 2].gesture == Gesture::pointer,
             "back-facing fist stops free pointer without grabbing");
+    require(gesture_label(events.back()) == "DISARMED", "log a deliberate stop");
     arm(1700);
     frame(fist, 2150);
     frame(fist, 2250);
@@ -127,6 +133,9 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     require(!engine.armed() && events[events.size() - 2].phase == Phase::cancel &&
                 events.back().gesture == Gesture::disarm,
             "tracking loss cancels drag");
+    require(gesture_label(events[events.size() - 2]) == "GRAB CANCEL" &&
+                gesture_label(events.back()) == "DISARMED (automatic)",
+            "distinguish tracking loss from a deliberate stop");
     arm(3400);
     engine.tick(4001, emit);
     require(!engine.armed(), "timeout disarm");
