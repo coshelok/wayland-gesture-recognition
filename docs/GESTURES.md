@@ -19,6 +19,8 @@ The hold times are minimum durations evaluated on detected frames, not guarantee
 
 Pointer and window movement follow a 30 ms schedule. WGR accepts a movement sample up to 5 ms early to accommodate uneven camera timing. For example, an update arriving after 29 ms can move the window immediately. WGR only sends motion based on detected hand positions.
 
+Each update can move up to 80 logical pixels per axis. Suppose the hand requests a horizontal drag of 120 pixels. WGR moves the window by 80 pixels first. If the next eligible update still requests 120 pixels from the grab origin, WGR subtracts the 80 pixels already moved and sends the remaining 40.
+
 A focused tiled window is temporarily made floating on grab. Release or cancellation attempts to return it to tiling. An already floating window remains floating. Applied movement is not undone. This is not a native mouse-button drag; no button press or cursor icon change is injected.
 
 ## Gesture states

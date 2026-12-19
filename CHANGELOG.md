@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.69 — Pointer and drag steps
+
+- Show how hand coordinates turn into pixel steps. Test that large movements finish over several updates without moving twice for the same offset.
+
 ## 0.0.68 — Coordinate smoothing
 
 - Use the same smoothing calculation for preview landmarks, cursor positions and window offsets. Keep the measurement history separate for each use.

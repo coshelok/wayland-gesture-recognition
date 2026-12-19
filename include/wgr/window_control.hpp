@@ -93,20 +93,24 @@ private:
             reset_pointer();
             return;
         }
+        // Express both axes in frame widths so the same gain works in both directions.
+        const float y_in_frame_widths = event.y / frame_aspect_;
         // After a gap, use the first sample as a new origin to avoid a cursor jump.
         if (!has_pointer_reference_ || event.timestamp_ms - last_sample_ms_ > pointer_reset_ms) {
             filtered_x_ = event.x;
             pointer_reference_x_ = filtered_x_;
-            filtered_y_ = event.y / frame_aspect_;
+            filtered_y_ = y_in_frame_widths;
             pointer_reference_y_ = filtered_y_;
             has_pointer_reference_ = true;
             last_sample_ms_ = event.timestamp_ms;
             next_move_ms_ = event.timestamp_ms + move_interval_ms;
             return;
         }
-        filter_motion(event.x, event.y / frame_aspect_, event.timestamp_ms);
-        const int dx = pointer_step((filtered_x_ - pointer_reference_x_) * horizontal_gain());
-        const int dy = pointer_step((filtered_y_ - pointer_reference_y_) * gain_);
+        filter_motion(event.x, y_in_frame_widths, event.timestamp_ms);
+        const float pixels_x = (filtered_x_ - pointer_reference_x_) * horizontal_gain();
+        const float pixels_y = (filtered_y_ - pointer_reference_y_) * gain_;
+        const int dx = pointer_step(pixels_x);
+        const int dy = pointer_step(pixels_y);
         if (!accept_move(event.timestamp_ms, dx, dy, pointer_dead_zone_px)) {
             return;
         }
@@ -114,6 +118,7 @@ private:
             reset_pointer();
             return;
         }
+        // Advance only by the step we sent. The next frame can cover the remaining distance.
         pointer_reference_x_ += dx / horizontal_gain();
         pointer_reference_y_ += dy / gain_;
     }
@@ -178,14 +183,17 @@ private:
         filtered_y_ = smooth_coordinate(filtered_y_, y, weight);
     }
 
-    static int drag_step(float offset, int applied) {
-        const float bounded_offset = std::clamp(offset, -max_drag_offset_px, max_drag_offset_px);
-        const int remaining = static_cast<int>(std::lround(bounded_offset)) - applied;
-        return std::clamp(remaining, -max_step_px, max_step_px);
+    static int drag_step(float offset_px, int applied_px) {
+        const float bounded_offset = std::clamp(offset_px, -max_drag_offset_px, max_drag_offset_px);
+        const int target_px = static_cast<int>(std::lround(bounded_offset));
+        const int remaining_px = target_px - applied_px;
+        return std::clamp(remaining_px, -max_step_px, max_step_px);
     }
 
     static int pointer_step(float pixels) {
-        return static_cast<int>(std::lround(std::clamp(pixels, -static_cast<float>(max_step_px), static_cast<float>(max_step_px))));
+        constexpr float limit = max_step_px;
+        const float bounded_step = std::clamp(pixels, -limit, limit);
+        return static_cast<int>(std::lround(bounded_step));
     }
 
     float horizontal_gain() const { return mirror_ ? -gain_ : gain_; }

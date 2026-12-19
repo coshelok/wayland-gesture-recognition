@@ -63,6 +63,27 @@ void test_grab_without_window() {
     require(backend.cursor_x == 20, "resume pointer movement after release");
 }
 
+void test_large_movement() {
+    Fake backend;
+    WindowControl control(backend, 1000, false, false);
+    control.on_event({Gesture::arm, Phase::end, 0});
+    control.on_event({Gesture::pointer, Phase::update, 10, 0.2f, 0.2f});
+
+    // At this gain, a change of 0.12 requests 120 pixels. One update can move at most 80.
+    control.on_event({Gesture::pointer, Phase::update, 40, 0.32f, 0.2f});
+    require(backend.cursor_x == 80, "limit the first pointer step");
+    control.on_event({Gesture::pointer, Phase::update, 70, 0.32f, 0.2f});
+    require(backend.cursor_x == 120, "move the remaining 40 pixels");
+
+    control.on_event({Gesture::grab, Phase::begin, 100});
+    control.on_event({Gesture::grab, Phase::update, 130, 0, 0, -0.12f, 0});
+    require(backend.window_x == -80, "limit the first negative drag step");
+    control.on_event({Gesture::grab, Phase::update, 160, 0, 0, -0.12f, 0});
+    require(backend.window_x == -120, "subtract the distance already dragged");
+    control.on_event({Gesture::grab, Phase::update, 190, 0, 0, -0.12f, 0});
+    require(backend.move_calls == 2, "stop once the window reaches its target");
+}
+
 void test_uneven_frames() {
     Fake backend;
     WindowControl control(backend, 1000, false, false);
@@ -92,6 +113,7 @@ void test_uneven_frames() {
 
 int main() {
     test_grab_without_window();
+    test_large_movement();
     test_uneven_frames();
     Fake backend;
     WindowControl control(backend, 1000, true, false);
