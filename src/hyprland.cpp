@@ -11,6 +11,7 @@
 namespace wgr {
 
 namespace {
+using hyprland_reply::DispatchReply;
 using hyprland_reply::XY;
 using hyprland_reply::WindowInfo;
 using hyprland_reply::parse_xy;
@@ -177,32 +178,30 @@ private:
             std::cerr << "WGR: IPC timed out or disconnected\n";
             return false;
         }
-        if (reply->find("Permission denied") != std::string::npos ||
-            reply->find("permission denied") != std::string::npos) {
+        const DispatchReply result = hyprland_reply::parse_dispatch_reply(*reply);
+        if (result == DispatchReply::permission_denied) {
             throw std::runtime_error("Hyprland refused IPC dispatch: " + *reply);
         }
-        if (trim(*reply) == "ok") {
+        if (result == DispatchReply::success) {
             if (mode_ == Mode::unknown) {
                 mode_ = Mode::lua;
             }
             return true;
         }
-        if (mode_ == Mode::unknown && (reply->find("Invalid dispatcher") != std::string::npos ||
-                                       reply->find("invalid dispatcher") != std::string::npos ||
-                                       reply->find("Unknown dispatcher") != std::string::npos ||
-                                       reply->find("unknown dispatcher") != std::string::npos ||
-                                       reply->find("Invalid dispatch") != std::string::npos)) {
-            const auto legacy_reply = hyprland_request(path_, legacy);
-            if (legacy_reply && trim(*legacy_reply) == "ok") {
-                mode_ = Mode::legacy;
-                return true;
-            }
-            if (legacy_reply) {
-                std::cerr << "WGR: Hyprland rejected legacy dispatch: " << *legacy_reply << '\n';
-            }
+        // Only try the legacy syntax while discovering which commands Hyprland supports.
+        if (mode_ != Mode::unknown || result != DispatchReply::unknown_dispatcher) {
+            std::cerr << "WGR: Hyprland rejected dispatch: " << *reply << '\n';
             return false;
         }
-        std::cerr << "WGR: Hyprland rejected dispatch: " << *reply << '\n';
+
+        const auto legacy_reply = hyprland_request(path_, legacy);
+        if (legacy_reply && trim(*legacy_reply) == "ok") {
+            mode_ = Mode::legacy;
+            return true;
+        }
+        if (legacy_reply) {
+            std::cerr << "WGR: Hyprland rejected legacy dispatch: " << *legacy_reply << '\n';
+        }
         return false;
     }
 };

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.67 — Hyprland command replies
+
+- Separate reply parsing from command selection. Test which errors allow a retry with the legacy syntax and which errors stop the command.
+
 ## 0.0.66 — Consistent hand matching
 
 - Use one rule for left/right changes in gesture control and preview smoothing. Check that uncertain labels preserve the previous hand's history.

@@ -12,6 +12,21 @@ std::string_view trim(std::string_view s) {
     return s.substr(start, s.find_last_not_of(" \t\r\n") - start + 1);
 }
 
+DispatchReply parse_dispatch_reply(std::string_view reply) {
+    if (reply.contains("Permission denied") || reply.contains("permission denied")) {
+        return DispatchReply::permission_denied;
+    }
+    if (trim(reply) == "ok") {
+        return DispatchReply::success;
+    }
+    // "Invalid dispatch" also matches "Invalid dispatcher".
+    if (reply.contains("Invalid dispatch") || reply.contains("invalid dispatcher") ||
+        reply.contains("Unknown dispatcher") || reply.contains("unknown dispatcher")) {
+        return DispatchReply::unknown_dispatcher;
+    }
+    return DispatchReply::rejected;
+}
+
 std::optional<XY> parse_xy(std::string_view text) {
     std::istringstream input{std::string(text)};
     XY coordinates;
