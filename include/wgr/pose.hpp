@@ -43,9 +43,17 @@ inline FingerState classify_finger(Point3 wrist, Point3 base, Point3 joint, Poin
     // On a straight finger the two vectors point in opposite directions (cosine near -1).
     const Point3 to_base = vector_from_to(joint, base);
     const Point3 to_tip = vector_from_to(joint, tip);
-    const float dot = to_base.x * to_tip.x + to_base.y * to_tip.y + to_base.z * to_tip.z;
-    const float bend_cosine = dot / (base_to_joint * joint_to_tip);
-    const float reach_ratio = distance_3d(tip, wrist) / std::max(distance_3d(base, wrist), min_segment_length);
+    const float dot_product = to_base.x * to_tip.x + to_base.y * to_tip.y + to_base.z * to_tip.z;
+    const float length_product = base_to_joint * joint_to_tip;
+    const float bend_cosine = dot_product / length_product;
+
+    // Compare both distances from the wrist. Protect the division if the base
+    // overlaps the wrist in the detected hand.
+    const float wrist_to_base = distance_3d(base, wrist);
+    const float wrist_to_tip = distance_3d(tip, wrist);
+    const float reach_ratio = wrist_to_tip / std::max(wrist_to_base, min_segment_length);
+
+    // An extended finger must be both straight and far enough from the wrist.
     if (bend_cosine < extended_bend_cosine && reach_ratio > extended_reach_ratio) {
         return FingerState::extended;
     }

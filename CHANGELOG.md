@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.63 — Finger bend and reach
+
+- Separate the angle and reach calculations in `classify_finger()` and explain how the two measurements determine the finger state.
+
 ## 0.0.62 — Hand pose calculations
 
 - Name the finger landmarks, palm orientation threshold and widest fingertip gap in `classify()`. Show how each field of the resulting pose is calculated.
