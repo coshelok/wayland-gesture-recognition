@@ -17,6 +17,16 @@ int parse_int(std::string_view value, int minimum, int maximum) {
     return number;
 }
 
+// For "--fps 30", index starts at "--fps" and advances to "30".
+// The loop then moves to the next option.
+int next_number(int argc, char* argv[], int& index, int minimum, int maximum) {
+    if (index + 1 >= argc) {
+        throw std::invalid_argument("Missing value for " + std::string(argv[index]));
+    }
+    ++index;
+    return parse_int(argv[index], minimum, maximum);
+}
+
 } // namespace
 
 void print_usage() {
@@ -33,13 +43,6 @@ Settings parse_arguments(int argc, char** argv) {
     Settings settings;
     for (int i = 1; i < argc; ++i) {
         const std::string_view option = argv[i];
-        const auto next_number = [&](int minimum, int maximum) {
-            ++i;
-            if (i >= argc) {
-                throw std::invalid_argument("Missing value for " + std::string(option));
-            }
-            return parse_int(argv[i], minimum, maximum);
-        };
 
         if (option == "--help" || option == "-h") {
             settings.show_help = true;
@@ -74,21 +77,21 @@ Settings parse_arguments(int argc, char** argv) {
             }
             settings.model = argv[i];
         } else if (option == "--camera") {
-            settings.camera.index = next_number(0, 255);
+            settings.camera.index = next_number(argc, argv, i, 0, 255);
         } else if (option == "--width") {
-            settings.camera.width = next_number(1, 8192);
+            settings.camera.width = next_number(argc, argv, i, 1, 8192);
         } else if (option == "--height") {
-            settings.camera.height = next_number(1, 8192);
+            settings.camera.height = next_number(argc, argv, i, 1, 8192);
         } else if (option == "--fps") {
-            settings.camera.fps = next_number(1, 240);
+            settings.camera.fps = next_number(argc, argv, i, 1, 240);
         } else if (option == "--fixed-fps") {
             settings.fixed_fps = true;
         } else if (option == "--gain") {
-            settings.gain = next_number(100, 10000);
+            settings.gain = next_number(argc, argv, i, 100, 10000);
         } else if (option == "--frames") {
-            settings.frame_limit = next_number(1, 1000000);
+            settings.frame_limit = next_number(argc, argv, i, 1, 1000000);
         } else if (option == "--hands") {
-            settings.max_hands = next_number(1, 2);
+            settings.max_hands = next_number(argc, argv, i, 1, 2);
         } else {
             throw std::invalid_argument("Unknown option: " + std::string(option));
         }

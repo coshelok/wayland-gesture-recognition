@@ -53,6 +53,8 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 
 Start with `main()` at the bottom of [src/main.cpp](../src/main.cpp). It selects a mode based on the command-line options. The `--camera-only` mode calls `run_camera()` with a null detector. Normal recognition creates a hand detector first. The `--self-test` mode tests the detector on blank frames without opening a camera.
 
+Try following `wgr --fps 30 --stats` through [`parse_arguments()`](../src/settings.cpp). The loop starts at `argv[1]`, which holds `--fps`. The function `next_number()` takes the loop index by reference and advances it to `argv[2]`. Then `parse_int()` checks that `30` is a whole number between 1 and 240. The loop advances once more to `argv[3]` and reads `--stats`.
+
 `run_camera()` opens the camera, applies the optional fixed FPS setting and starts `CameraLoop::run()`. The loop keeps the gesture timers, previous hand positions and statistics between frames. Follow one pass through `run()` in [src/main.cpp](../src/main.cpp).
 
 1. `poll_events()` checks for a quit request, camera removal or loss of permission. Each of these cancels active gestures before leaving the loop.

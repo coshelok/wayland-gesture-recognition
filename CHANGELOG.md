@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.60 — Reading numeric options
+
+- Move `next_number()` out of the command-line loop. Its parameters show which arguments it reads, which index it advances and what range it accepts.
+
 ## 0.0.59 — System call explanations
 
 - Explain how WGR waits for Wayland callbacks, restores the V4L2 camera setting and handles partial Hyprland socket transfers. The runtime logic is unchanged.
