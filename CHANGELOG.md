@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.48 — Optional fixed camera frame rate
+
+- Add `--fixed-fps` to temporarily disable exposure-driven frame rate changes on the selected V4L2 camera. Verify the setting and restore it on exit if WGR changed it.
+
 ## 0.0.47 — Camera buffer lifetime and timing
 
 - Return the SDL camera buffer immediately after a successful conversion. Keep borrowing native RGB24 pixels until the next read.

@@ -1,4 +1,5 @@
 #include <wgr/camera.hpp>
+#include <wgr/fixed_fps.hpp>
 #include <wgr/frame_stats.hpp>
 #include <wgr/settings.hpp>
 #include <wgr/hand_landmarker.hpp>
@@ -94,6 +95,11 @@ void run_camera(const wgr::Settings& settings, wgr::HandLandmarker* detector) {
     }
     SdlSession session(!settings.headless);
     wgr::Camera camera(settings.camera);
+    // Restore the camera control before SDL closes the device.
+    wgr::FixedFps fixed_fps;
+    if (settings.fixed_fps) {
+        fixed_fps.enable(camera.id());
+    }
 #if WGR_PREVIEW
     std::unique_ptr<wgr::Preview> preview;
 #endif

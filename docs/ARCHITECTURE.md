@@ -34,6 +34,7 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 | [frame_stats.hpp](../include/wgr/frame_stats.hpp) | Counts processed frames and detector runs separately. Prints interval statistics for `--stats` and a summary when `--frames` is reached. |
 | [src/settings.cpp](../src/settings.cpp), [settings.hpp](../include/wgr/settings.hpp) | Parse command-line options and store application settings. |
 | [src/camera.cpp](../src/camera.cpp), [camera.hpp](../include/wgr/camera.hpp) | Select and open a webcam, discard stale frames and convert images to RGB24. |
+| [src/fixed_fps.cpp](../src/fixed_fps.cpp), [fixed_fps.hpp](../include/wgr/fixed_fps.hpp) | Temporarily disable exposure-driven frame rate changes when requested. |
 | [frame.hpp](../include/wgr/frame.hpp) | Shared image and point data types. |
 | [src/hand_landmarker.cpp](../src/hand_landmarker.cpp), [hand_landmarker.hpp](../include/wgr/hand_landmarker.hpp) | Wrap the native MediaPipe C API and return hand landmarks. |
 | [tracking.hpp](../include/wgr/tracking.hpp) | `TrackingRate` schedules detector runs. `LandmarkFilter` matches hands across frames and smooths image landmarks for the preview. |
@@ -63,6 +64,7 @@ You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memor
 ## Important implementation details
 
 - SDL3 camera capture defaults to the highest native pixel count. The frame rate closest to the requested FPS breaks ties. Explicit dimensions request a scaled output.
+- With `--fixed-fps`, WGR finds the single open video device in `/proc/self/fd` and checks its V4L2 capture capability and name against the selected SDL camera. SDL indices can differ from Linux device numbers. A duplicate descriptor keeps restoration tied to the same device. The `FixedFps` object is created after `Camera`, so its destructor restores any change before SDL closes the camera.
 - `Camera::read()` skips up to eight older frames when newer ones are queued. It returns an `RgbFrame` whose pixels remain valid until the next read or camera destruction. Native RGB24 pixels belong to SDL. For other formats, WGR converts the image at the same dimensions into its own buffer and immediately releases the original to SDL. An empty queue or a failed conversion returns an empty frame so the loop can still check for tracking loss.
 - MediaPipe runs locally in VIDEO mode on the CPU. Input timestamps increase monotonically. In `HandLandmarker::detect()`, `create_image()` removes row padding when needed. After detection, `read_hands()` copies the results before MediaPipe releases its memory.
 - Each hand needs 21 valid image landmarks in normalized coordinates. A second set of 21 landmarks in meters is optional. If those world landmarks are missing or invalid, WGR uses the image coordinates for pose recognition.

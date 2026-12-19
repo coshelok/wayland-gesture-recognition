@@ -21,11 +21,12 @@ int parse_int(std::string_view value, int minimum, int maximum) {
 
 void print_usage() {
     std::cout << "WGR " << WGR_VERSION << " (SDL3 + MediaPipe)\n"
-              << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N]\n"
+              << "Usage: wgr [--camera N] [--width N] [--height N] [--fps N] [--fixed-fps]\n"
               << "           [--hands 1|2] [--model PATH] [--headless] [--frames N]\n"
               << "           [--no-mirror] [--camera-only] [--stats]\n"
               << "           [--list-cameras] [--self-test] [--full-rate] [--raw]\n"
-              << "           [--gestures] [--gesture-updates] [--window-control] [--gain N]\n";
+              << "           [--gestures] [--gesture-updates] [--window-control] [--gain N]\n"
+              << "  --fixed-fps  Disable exposure-driven FPS changes during capture (V4L2).\n";
 }
 
 Settings parse_arguments(int argc, char** argv) {
@@ -80,6 +81,8 @@ Settings parse_arguments(int argc, char** argv) {
             settings.camera.height = next_number(1, 8192);
         } else if (option == "--fps") {
             settings.camera.fps = next_number(1, 240);
+        } else if (option == "--fixed-fps") {
+            settings.fixed_fps = true;
         } else if (option == "--gain") {
             settings.gain = next_number(100, 10000);
         } else if (option == "--frames") {

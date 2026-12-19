@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.47 LANGUAGES C CXX)
+project(WGR VERSION 0.0.48 LANGUAGES C CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -31,6 +31,7 @@ set_target_properties(mediapipe_native PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${MEDIAPIPE_ROOT}/include")
 
 add_executable(wgr src/main.cpp src/settings.cpp src/camera.cpp src/hand_landmarker.cpp src/pose.cpp
+    src/fixed_fps.cpp
     src/hyprland.cpp src/hyprland_ipc.cpp src/hyprland_reply.cpp src/virtual_pointer.cpp
     "${POINTER_HEADER}" "${POINTER_CODE}")
 if(WGR_PREVIEW)
@@ -75,6 +76,8 @@ if(BUILD_TESTING)
     add_test(NAME cli_help COMMAND wgr --help)
     # Parse both flags before --help exits without opening a camera or connecting to Hyprland.
     add_test(NAME cli_window_control_args COMMAND wgr --window-control --stats --help)
+    add_test(NAME cli_fixed_fps COMMAND wgr --camera 1 --fps 30 --fixed-fps --window-control --help)
+    set_tests_properties(cli_fixed_fps PROPERTIES PASS_REGULAR_EXPRESSION "Usage: wgr .*--fixed-fps")
     add_test(NAME cli_version COMMAND wgr -h)
     string(REPLACE "." "[.]" version_pattern "${PROJECT_VERSION}")
     set_tests_properties(cli_version PROPERTIES PASS_REGULAR_EXPRESSION "^WGR ${version_pattern} ")

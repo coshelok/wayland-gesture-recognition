@@ -36,6 +36,18 @@ The bootstrap extracts a pinned native MediaPipe library from the official Linux
 
 By default WGR selects the native camera mode with the most pixels, preferring the closest rate to 30 FPS (or `--fps`) at that resolution. If the camera lists no modes, SDL selects a native format. WGR converts the full frame to RGB24 at the captured dimensions without cropping or resizing. Resizing the preview only changes its display size. Explicit `--width` or `--height` overrides native mode and lets SDL scale the output. An omitted dimension in this mode defaults to 1280 wide or 720 high. Real processed FPS depends on camera, inference and preview speed. The resizable preview shows only camera and skeleton. Use `--width 640 --height 480` for lower capture cost, or `--width 1920 --height 1080` to request Full HD. Camera resolution does not necessarily change physical field of view. Actual RGB frame dimensions are reported at startup. Use `--stats` for terminal diagnostics and `--list-cameras` to enumerate devices. One hand is tracked by default; use `--hands 2` for two. Use `--camera-only` to skip inference, `--headless --stats --frames 300` to diagnose capture and inference without a window, or `--model PATH` for a custom compatible task bundle. Preview mirroring does not alter the raw landmarks used for pose recognition; `--no-mirror` also reverses the default horizontal desktop-motion convention. Press Q or Escape to exit the preview.
 
+### Keep the camera frame rate steady in low light
+
+If capture falls from 30 to 15 FPS in dim light and `Wait/frame` increases, try running WGR with `--fixed-fps`.
+
+```sh
+./build/wgr --window-control --fixed-fps --stats
+```
+
+`--fps 30` requests a camera rate. On supported Linux cameras, `--fixed-fps` additionally sets the [V4L2 dynamic frame rate control](https://docs.kernel.org/userspace-api/media/v4l/ext-ctrls-camera.html) to zero. Automatic exposure can still adjust brightness within the frame interval. The image may look darker in low light. Actual throughput still depends on the camera and processing time.
+
+WGR leaves this device setting alone unless you pass the flag. If WGR changes it, WGR restores it on normal exit, including Ctrl+C with SDL's default signal handling. Unplugging the camera or killing the process can prevent restoration. The flag requires SDL's V4L2 driver and a camera with `exposure_dynamic_framerate`. If SDL selects another driver, try `SDL_CAMERA_DRIVER=v4l2 ./build/wgr --fixed-fps --stats`. Use `--list-cameras` with the same driver to check camera indices.
+
 ### Adaptive tracking
 
 Camera capture still requests 30 FPS. With no detected hands, MediaPipe runs at up to 10 Hz (actual rate depends on frame timing); with a detected hand it runs on every received frame, with a 400 ms grace period after loss. This does not reduce the camera's physical frame rate. A speed-adaptive EMA smooths normalized landmarks, with wrist/handedness matching for up to two hands. The filter resets on loss or gaps over 200 ms; world landmarks remain raw. This is a lightweight heuristic, not persistent hand identity tracking.
