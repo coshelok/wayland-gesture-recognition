@@ -132,7 +132,6 @@ private:
 
     // Wrist jump is measured in normalized image coordinates.
     static constexpr float max_wrist_jump = 0.25f;
-    static constexpr float reliable_label_score = 0.8f;
 
     // Facing is the Z component of a unit palm normal, relative to activation.
     static constexpr float front_facing_threshold = 0.4f;
@@ -148,11 +147,7 @@ private:
             return true;
         }
 
-        // Ignore a left/right label change unless both readings are reliable.
-        const bool previous_reliable = !handedness_.empty() && handedness_score_ > reliable_label_score;
-        const bool current_reliable =
-            !hand.handedness.empty() && hand.handedness_score > reliable_label_score;
-        return previous_reliable && current_reliable && handedness_ != hand.handedness;
+        return hand.handedness_changed(handedness_, handedness_score_);
     }
 
     void update_activation(const Pose& pose, std::int64_t timestamp_ms) {

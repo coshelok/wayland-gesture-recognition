@@ -16,6 +16,14 @@ struct Hand {
     bool has_world_landmarks = false;
     std::string handedness;
     float handedness_score = 0.0f;
+
+    // A single uncertain left/right label should not interrupt tracking.
+    bool handedness_changed(const std::string& previous_label, float previous_score) const {
+        constexpr float reliable_label_score = 0.8f;
+        const bool previous_reliable = !previous_label.empty() && previous_score > reliable_label_score;
+        const bool current_reliable = !handedness.empty() && handedness_score > reliable_label_score;
+        return previous_reliable && current_reliable && previous_label != handedness;
+    }
 };
 
 class HandLandmarker {

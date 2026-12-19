@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.66 — Consistent hand matching
+
+- Use one rule for left/right changes in gesture control and preview smoothing. Check that uncertain labels preserve the previous hand's history.
+
 ## 0.0.65 — Named hand shapes in gesture tests
 
 - Use named examples of an open palm, a fist and the old three-finger pinch so each test shows which hand shape it exercises.

@@ -19,6 +19,25 @@ wgr::Hand hand(float x, const char* handedness = "Left") {
     return sample_hand;
 }
 
+void test_uncertain_handedness() {
+    wgr::LandmarkFilter filter;
+    std::vector<wgr::Hand> hands{hand(0.20f, "Left")};
+    filter.update(hands, 0);
+
+    hands = {hand(0.21f, "Right")};
+    hands[0].handedness_score = 0.8f;
+    filter.update(hands, 33);
+    require(hands[0].landmarks[0].x < 0.21f, "the current label must score above 0.8");
+
+    hands = {hand(0.22f, "Left")};
+    filter.update(hands, 66);
+    require(hands[0].landmarks[0].x < 0.22f, "the previous label must also score above 0.8");
+
+    hands = {hand(0.23f, "Right")};
+    filter.update(hands, 99);
+    require(hands[0].landmarks[0].x == 0.23f, "a confident hand change starts fresh");
+}
+
 void test_nearby_hands() {
     wgr::LandmarkFilter filter;
     std::vector<wgr::Hand> hands{hand(0.20f, ""), hand(0.24f, "")};
@@ -72,6 +91,7 @@ void test_equal_distance() {
 }
 
 int main() {
+    test_uncertain_handedness();
     test_nearby_hands();
     test_new_hand();
     test_one_remaining_hand();

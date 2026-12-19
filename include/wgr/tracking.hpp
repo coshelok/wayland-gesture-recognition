@@ -78,7 +78,6 @@ private:
     static constexpr int history_timeout_ms = 200;
     static constexpr float min_elapsed_seconds = 0.001f;
     static constexpr float max_wrist_distance = 0.25f;
-    static constexpr float reliable_label_score = 0.8f;
     static constexpr int new_hand = -1;
     static constexpr float new_hand_cost = 0.30f;
 
@@ -131,10 +130,8 @@ private:
         }
         const Hand& previous = previous_[previous_index];
         const float wrist_distance = distance(previous.landmarks[0], current.landmarks[0]);
-        const bool previous_reliable = !previous.handedness.empty() && previous.handedness_score > reliable_label_score;
-        const bool current_reliable = !current.handedness.empty() && current.handedness_score > reliable_label_score;
         if (wrist_distance > max_wrist_distance ||
-            (previous_reliable && current_reliable && previous.handedness != current.handedness)) {
+            current.handedness_changed(previous.handedness, previous.handedness_score)) {
             return std::numeric_limits<float>::infinity();
         }
         return wrist_distance;
