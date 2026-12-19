@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <vector>
 
 using namespace wgr;
 
@@ -40,17 +41,14 @@ Hand flipped(Hand hand) {
 }
 
 void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
-    GestureEngine engine;
     std::vector<GestureEvent> events;
-    auto emit = [&](GestureEvent event) {
-        events.push_back(event);
-    };
+    GestureEngine engine([&events](const GestureEvent& event) { events.push_back(event); });
     auto frame = [&](Hand hand, int timestamp_ms) {
         if (use_world_landmarks) {
             hand.has_world_landmarks = true;
             hand.world_landmarks = hand.landmarks;
         }
-        engine.observe({hand}, use_world_landmarks ? 1.77f : 1.0f, timestamp_ms, emit);
+        engine.observe({hand}, use_world_landmarks ? 1.77f : 1.0f, timestamp_ms);
     };
     auto arm = [&](int start) {
         const auto before = events.size();
@@ -125,11 +123,13 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     frame(back, 2399);
     require(engine.armed() && events.back().phase == Phase::begin,
             "a 99 ms fist turn pauses the drag without cancelling it");
+    const auto before_stop = events.size();
     frame(back, 2400);
-    require(!engine.armed() && events.back().gesture == Gesture::disarm &&
-                events[events.size() - 2].gesture == Gesture::grab &&
-                events[events.size() - 2].phase == Phase::cancel,
-            "back-facing fist cancels drag and disarms");
+    require(!engine.armed() && events.size() == before_stop + 2, "turn sends two events during a drag");
+    require(events[before_stop].gesture == Gesture::grab && events[before_stop].phase == Phase::cancel,
+            "the first event cancels the drag");
+    require(events.back().gesture == Gesture::disarm && events.back().phase == Phase::end,
+            "the second event reports a deliberate stop");
     const auto stopped = events.size();
     frame(fist, 2500);
     frame(open, 2950);
@@ -139,7 +139,7 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     arm(3100);
     frame(fist, 3250);
     frame(fist, 3350);
-    engine.observe({}, 1, 3380, emit);
+    engine.observe({}, 1, 3380);
     require(!engine.armed() && events[events.size() - 2].phase == Phase::cancel &&
                 events.back().gesture == Gesture::disarm,
             "tracking loss cancels drag");
@@ -147,39 +147,41 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
                 gesture_label(events.back()) == "DISARMED (automatic)",
             "distinguish tracking loss from a deliberate stop");
     arm(3700);
-    engine.tick(4001, emit);
-    require(!engine.armed(), "timeout disarm");
+    const auto before_timeout = events.size();
+    engine.tick(4001);
+    engine.cancel(4050);
+    require(!engine.armed() && events.size() == before_timeout + 1 &&
+                events.back().gesture == Gesture::disarm && events.back().phase == Phase::cancel &&
+                events.back().timestamp_ms == 4001,
+            "a timeout disarms once even if the loop then cancels on exit");
     arm(4400);
-    engine.observe({open, open}, 1, 4550, emit);
+    engine.observe({open, open}, 1, 4550);
     require(!engine.armed(), "ambiguous hands disarm");
 }
 
 void test_hand_change(Hand open, Hand fist) {
-    GestureEngine engine;
     std::vector<GestureEvent> events;
-    auto emit = [&](GestureEvent event) {
-        events.push_back(event);
-    };
+    GestureEngine engine([&events](const GestureEvent& event) { events.push_back(event); });
 
     open.handedness = "Left";
     open.handedness_score = 0.95f;
-    engine.observe({open}, 1, 250, emit);
-    engine.observe({open}, 1, 350, emit);
+    engine.observe({open}, 1, 250);
+    engine.observe({open}, 1, 350);
     require(engine.armed(), "arm before checking hand changes");
 
     // A single uncertain label must not interrupt the grab.
     fist.handedness = "Right";
     fist.handedness_score = 0.8f;
-    engine.observe({fist}, 1, 400, emit);
+    engine.observe({fist}, 1, 400);
     fist.handedness = "Left";
     fist.handedness_score = 0.95f;
-    engine.observe({fist}, 1, 500, emit);
+    engine.observe({fist}, 1, 500);
     require(events.size() == 2 && events.back().gesture == Gesture::grab &&
                 events.back().phase == Phase::begin,
             "uncertain hand labels keep the grab timer running");
 
     fist.handedness = "Right";
-    engine.observe({fist}, 1, 550, emit);
+    engine.observe({fist}, 1, 550);
     require(!engine.armed() && events.size() == 4 && events[2].gesture == Gesture::grab &&
                 events[2].phase == Phase::cancel && events[3].gesture == Gesture::disarm &&
                 events[3].phase == Phase::cancel,

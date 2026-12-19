@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.55 — Gesture event delivery
+
+- Connect the gesture handler once when creating `GestureEngine`. The camera loop and gesture helpers no longer pass it through every call.
+- Check that a fist turn cancels a drag before disarming and that exiting after a timeout does not send a second stop event.
+
 ## 0.0.54 — Camera loop readability
 
 - Separate camera setup from the frame loop. Give event handling, frame waits, recognition, gesture delivery and preview drawing their own functions.

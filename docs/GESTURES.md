@@ -35,7 +35,7 @@ Arming requires an open palm with absolute normal Z of at least 0.4. Holding wit
 
 ## Events and safety
 
-The terminal shows `ARMED` once the open palm has been held for 100 ms. Turning the fist to stop produces `DISARMED`. Tracking loss or another cancellation produces `DISARMED (automatic)`. With `--gestures` alone these messages describe the recognition state. Desktop input requires `--window-control`.
+The terminal shows `ARMED` once the open palm has been held for 100 ms. Turning the fist to stop produces `DISARMED`. Tracking loss or another cancellation produces `DISARMED (automatic)`. If either happens during a drag, `GRAB CANCEL` comes first so the window controller can restore the original floating state. With `--gestures` alone these messages describe the recognition state. Desktop input requires `--window-control`.
 
 Internally, `GestureEngine` in [gestures.hpp](../include/wgr/gestures.hpp) uses the END phase for a completed activation or deliberate stop and CANCEL for a forced stop. Grab offsets are relative to the start of the grab. Image coordinates are normalized and unmirrored. Display and desktop motion handle mirroring separately.
 

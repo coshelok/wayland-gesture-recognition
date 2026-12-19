@@ -58,8 +58,10 @@ Start with `main()` at the bottom of [src/main.cpp](../src/main.cpp). It selects
 1. `poll_events()` checks for a quit request, camera removal or loss of permission. Each of these cancels active gestures before leaving the loop.
 2. `camera_.read()` tries to get an image. If no image is ready, the loop checks for tracking loss and calls `wait_for_frame()` before trying again.
 3. `setup_first_frame()` reports the image dimensions and creates the optional window controller once the aspect ratio is known.
-4. `recognize_hands()` checks whether the detector is due. It passes raw landmarks to `gestures_.observe()`. Each event goes to `handle_gesture()` for desktop control and logging.
+4. `recognize_hands()` checks whether the detector is due. It passes raw landmarks to `gestures_.observe()`.
 5. In preview mode, `draw_preview()` draws the frame and the latest hand positions. The loop records statistics and checks the frame limit.
+
+The `CameraLoop` constructor gives `GestureEngine` one function to call for every event. The engine stores it as `emit_`. Whenever you see `emit_(...)` in [gestures.hpp](../include/wgr/gestures.hpp), follow the event to `CameraLoop::handle_gesture()` for desktop control and logging. The same function handles events from a new observation, a timeout (`tick()`) or a forced stop (`cancel()`).
 
 To follow a fist grab from detection to desktop movement, start inside `recognize_hands()`.
 
