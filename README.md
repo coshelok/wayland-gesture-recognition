@@ -32,7 +32,14 @@ cmake --build build
 
 If you already cloned the repository, run the commands from its root and skip the first two lines. Run `./build/wgr --help` to see the build version and command-line options. The [CMake project](CMakeLists.txt) defines the source version.
 
-The bootstrap extracts a pinned native MediaPipe library from the official Linux wheel, checks its SHA-256, downloads matching C API headers and the official model bundle. Python, pip, Bazel and ONNX are not needed at runtime or for this bootstrap. The prebuilt SDK targets Linux x86_64 with glibc 2.28+; system shared library dependencies may still be required.
+### MediaPipe and the hand model
+
+Run `bash scripts/setup_mediapipe.sh` from the repository root. The [setup script](scripts/setup_mediapipe.sh) creates two local directories. Git ignores the downloaded files.
+
+- `third_party/mediapipe/` contains the native MediaPipe 0.10.32 library and matching C API headers. The script checks the Linux wheel’s SHA-256 before extracting the library.
+- `models/` contains [hand_landmarker.task](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task), the official bundle for palm detection and hand landmarks. The script checks that the downloaded ZIP archive is readable. Use `--model PATH` to select another compatible bundle.
+
+The prebuilt SDK targets Linux x86_64 with glibc 2.28+ and may need additional system libraries. Setup and runtime require no Python, pip, Bazel or ONNX. See the [MediaPipe Hand Landmarker guide](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) for details.
 
 ### Camera and preview
 
@@ -45,7 +52,6 @@ Live recognition needs a webcam accessible to SDL3. WGR selects the native mode 
 | `--hands 2` | Track up to two hands. Desktop control requires a single hand. |
 | `--camera-only` | Skip inference to measure camera performance. |
 | `--headless --stats --frames 300` | Measure 300 frames without a preview window. |
-| `--model PATH` | Use a compatible local MediaPipe task bundle. |
 
 ### Keep the camera frame rate steady in low light
 
@@ -147,8 +153,7 @@ OpenCV is no longer a project dependency. SDL3 handles camera capture, pixel for
 - [Compatibility](docs/COMPATIBILITY.md)
 - [Roadmap and validation targets](ROADMAP.md)
 - [Contributing](CONTRIBUTING.md)
-- [Model assets](models/README.md)
 
 ## License
 
-Project licensing is pending final review. The vendored virtual pointer protocol XML comes from swaywm/wlr-protocols (MIT). MediaPipe is Apache-2.0; upstream assets are downloaded separately.
+Project licensing and redistribution of downloaded assets are pending final review. The vendored virtual pointer protocol XML comes from swaywm/wlr-protocols (MIT). MediaPipe is Apache-2.0.

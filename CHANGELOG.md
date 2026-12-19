@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.84 — Model setup in the README
+
+- Keep the MediaPipe version, model download, verification steps and custom model option together in the main build guide.
+
 ## 0.0.83 — Starting pointer and window motion
 
 - Initialize the motion filter and update schedule together. Test that the first position after a tracking gap becomes the new pointer origin without a jump.
