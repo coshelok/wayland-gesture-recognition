@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.82 — Gesture timer resets
+
+- Clear pending holds in one place when control stops or tracking is cancelled. Test that a brief turn interrupts a pending grab without disarming.
+
 ## 0.0.81 — First frame setup
 
 - Create the preview and window controller in the same first-frame setup step. The loop reuses the preview for each subsequent frame.

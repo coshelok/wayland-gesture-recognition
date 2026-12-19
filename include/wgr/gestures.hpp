@@ -113,11 +113,7 @@ public:
         if (armed()) {
             emit_(GestureEvent{Gesture::disarm, Phase::cancel, timestamp_ms});
         }
-        state_ = State::disarmed;
-        release_started_ms_ = -1;
-        grab_started_ms_ = -1;
-        turn_started_ms_ = -1;
-        activation_started_ms_ = -1;
+        reset_gesture_state();
         last_observation_ms_ = -1;
     }
 
@@ -136,6 +132,15 @@ private:
     static constexpr float front_facing_threshold = 0.4f;
     static constexpr float back_facing_threshold = -0.4f;
     static constexpr float pause_facing_threshold = 0.25f;
+
+    // Both a deliberate stop and a cancellation clear all unfinished holds.
+    void reset_gesture_state() {
+        state_ = State::disarmed;
+        activation_started_ms_ = -1;
+        turn_started_ms_ = -1;
+        grab_started_ms_ = -1;
+        release_started_ms_ = -1;
+    }
 
     bool hand_changed(const Hand& hand) const {
         if (last_observation_ms_ < 0) {
@@ -171,15 +176,12 @@ private:
             if (state_ == State::grabbing) {
                 emit_(grab_event(Phase::cancel, timestamp_ms, last_pose_));
             }
-            state_ = State::disarmed;
-            turn_started_ms_ = -1;
-            release_started_ms_ = -1;
-            grab_started_ms_ = -1;
+            reset_gesture_state();
             emit_(GestureEvent{Gesture::disarm, Phase::end, timestamp_ms});
             return true;
         }
 
-        // Freeze movement as soon as the fist turns sideways.
+        // Pause grab and release detection while the turn timer keeps running.
         if (pose.holding && facing < pause_facing_threshold) {
             release_started_ms_ = -1;
             grab_started_ms_ = -1;

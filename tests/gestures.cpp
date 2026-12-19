@@ -40,9 +40,12 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     frame(fist, 100);
     require(events.empty(), "unarmed fist ignored");
     arm(500);
+    // A brief turn interrupts the first attempt to grab.
+    frame(fist, 610);
+    frame(back, 630);
     frame(fist, 650);
     frame(fist, 749);
-    require(events.size() == 1, "wait for closed fist");
+    require(events.size() == 1, "require a fresh 100 ms fist hold after a brief turn");
     frame(fist, 750);
     require(events.back().gesture == Gesture::grab && events.back().phase == Phase::begin,
             "grab with fist");
