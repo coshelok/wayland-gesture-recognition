@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.61 — Hand preview coordinates
+
+- Move the coordinate conversion into `preview_point()`. Calculate each landmark's pixel position once per frame and reuse it for both lines and dots.
+
 ## 0.0.60 — Reading numeric options
 
 - Move `next_number()` out of the command-line loop. Its parameters show which arguments it reads, which index it advances and what range it accepts.

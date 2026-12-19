@@ -1,5 +1,7 @@
 #include <wgr/preview.hpp>
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 
@@ -10,6 +12,20 @@ void require(bool ok, const char* operation) {
     if (!ok) {
         throw std::runtime_error(std::string(operation) + ": " + SDL_GetError());
     }
+}
+
+SDL_FPoint preview_point(const Point3& landmark, int width, int height, bool mirror) {
+    float x = landmark.x;
+    if (mirror) {
+        x = 1.0f - x;
+    }
+
+    // Keep off-screen points outside the frame so fingers can cross the image edge.
+    // Limit extreme coordinates before passing them to SDL.
+    SDL_FPoint point;
+    point.x = std::clamp(x, -2.0f, 3.0f) * (width - 1);
+    point.y = std::clamp(landmark.y, -2.0f, 3.0f) * (height - 1);
+    return point;
 }
 } // namespace
 
@@ -44,21 +60,20 @@ void Preview::draw(const RgbFrame& frame, const std::vector<Hand>& hands, bool m
                                 {7, 8},   {5, 9},   {9, 10},  {10, 11}, {11, 12}, {9, 13},  {13, 14},
                                 {14, 15}, {15, 16}, {13, 17}, {17, 18}, {18, 19}, {19, 20}, {0, 17}};
     SDL_SetRenderDrawColor(renderer, 0, 235, 105, 255);
-    for (const auto& hand : hands) {
-        const auto point = [&](int point_index) {
-            const auto& landmark = hand.landmarks[point_index];
-            const float x = mirror ? 1.0f - landmark.x : landmark.x;
-            return SDL_FPoint{std::clamp(x, -2.0f, 3.0f) * (width_ - 1),
-                              std::clamp(landmark.y, -2.0f, 3.0f) * (height_ - 1)};
-        };
+    for (const Hand& hand : hands) {
+        // Lines and dots share the same 21 pixel positions.
+        std::array<SDL_FPoint, 21> points;
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            points[i] = preview_point(hand.landmarks[i], width_, height_, mirror);
+        }
+
         for (const auto& edge : edges) {
-            const auto start = point(edge[0]);
-            const auto end = point(edge[1]);
+            const SDL_FPoint start = points[edge[0]];
+            const SDL_FPoint end = points[edge[1]];
             SDL_RenderLine(renderer, start.x, start.y, end.x, end.y);
         }
-        for (int point_index = 0; point_index < 21; ++point_index) {
-            const auto landmark = point(point_index);
-            const SDL_FRect dot{landmark.x - 1.5f, landmark.y - 1.5f, 3.0f, 3.0f};
+        for (const SDL_FPoint& point : points) {
+            const SDL_FRect dot{point.x - 1.5f, point.y - 1.5f, 3.0f, 3.0f};
             SDL_RenderFillRect(renderer, &dot);
         }
     }
