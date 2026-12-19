@@ -61,7 +61,7 @@ public:
         const float elapsed_seconds = std::max(min_elapsed_seconds, elapsed_ms / 1000.0f);
         for (std::size_t i = 0; i < hand_count; ++i) {
             const int previous_index = matches[i];
-            if (previous_index >= 0) {
+            if (previous_index != new_hand) {
                 smooth_hand(hands[i], previous_[previous_index], elapsed_seconds);
             }
         }
@@ -70,7 +70,7 @@ public:
         for (std::size_t i = 0; i < hand_count; ++i) {
             previous_[i] = hands[i];
         }
-        previous_count_ = hand_count;
+        previous_count_ = static_cast<int>(hand_count);
         last_sample_ms_ = timestamp_ms;
     }
 
@@ -79,30 +79,42 @@ private:
     static constexpr float min_elapsed_seconds = 0.001f;
     static constexpr float max_wrist_distance = 0.25f;
     static constexpr float reliable_label_score = 0.8f;
+    static constexpr int new_hand = -1;
     static constexpr float new_hand_cost = 0.30f;
 
-    // Each result is an index into the previous frame. A new hand gets -1.
+    int closest_wrist(const Hand& hand) const {
+        int best_index = new_hand;
+        float best_cost = new_hand_cost;
+        for (int i = 0; i < previous_count_; ++i) {
+            const float cost = match_cost(hand, i);
+            if (cost < best_cost) {
+                best_cost = cost;
+                best_index = i;
+            }
+        }
+        return best_index;
+    }
+
+    // Each current hand can be new or match either wrist from the previous frame.
     std::array<int, 2> match_hands(const std::vector<Hand>& hands) const {
-        std::array<int, 2> best_matches{-1, -1};
         if (hands.empty() || previous_count_ == 0) {
-            return best_matches;
+            return {new_hand, new_hand};
+        }
+        if (hands.size() == 1) {
+            return {closest_wrist(hands[0]), new_hand};
         }
 
-        // Try all assignments together so two nearby hands cannot claim the same wrist.
-        const int previous_count = static_cast<int>(previous_count_);
-        // With one hand, the inner loop runs once with second = -1.
-        const int second_limit = hands.size() > 1 ? previous_count : 0;
+        // Choose both matches together. On ties, keep the first pair we tried.
+        std::array<int, 2> best_matches{new_hand, new_hand};
         float best_cost = std::numeric_limits<float>::infinity();
-        for (int first = -1; first < previous_count; ++first) {
+        for (int first = new_hand; first < previous_count_; ++first) {
             const float first_cost = match_cost(hands[0], first);
-            for (int second = -1; second < second_limit; ++second) {
-                if (first >= 0 && first == second) {
+            for (int second = new_hand; second < previous_count_; ++second) {
+                // Two hands cannot inherit the same wrist.
+                if (first != new_hand && first == second) {
                     continue;
                 }
-                float cost = first_cost;
-                if (hands.size() > 1) {
-                    cost += match_cost(hands[1], second);
-                }
+                const float cost = first_cost + match_cost(hands[1], second);
                 if (cost < best_cost) {
                     best_cost = cost;
                     best_matches = {first, second};
@@ -113,7 +125,7 @@ private:
     }
 
     float match_cost(const Hand& current, int previous_index) const {
-        if (previous_index < 0) {
+        if (previous_index == new_hand) {
             // A new hand costs slightly more than the largest allowed wrist movement.
             return new_hand_cost;
         }
@@ -143,7 +155,7 @@ private:
     static float distance(const Point3& a, const Point3& b) { return std::hypot(a.x - b.x, a.y - b.y); }
 
     std::array<Hand, 2> previous_{};
-    std::size_t previous_count_ = 0;
+    int previous_count_ = 0;
     std::int64_t last_sample_ms_ = 0;
 };
 } // namespace wgr

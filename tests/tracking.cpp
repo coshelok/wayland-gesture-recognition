@@ -47,9 +47,35 @@ void test_new_hand() {
     require(hands[1].world_landmarks[0].x == 0.05f, "world coordinates stay unchanged");
 }
 
+void test_one_remaining_hand() {
+    wgr::LandmarkFilter filter;
+    std::vector<wgr::Hand> hands{hand(0.20f, ""), hand(0.30f, "")};
+    filter.update(hands, 0);
+
+    hands = {hand(0.29f, "")};
+    filter.update(hands, 33);
+    require(hands[0].landmarks[0].x > 0.29f && hands[0].landmarks[0].x < 0.30f,
+            "the remaining hand follows the closer second wrist");
+}
+
+void test_equal_distance() {
+    wgr::LandmarkFilter filter;
+    std::vector<wgr::Hand> hands{hand(0.5f, "")};
+    filter.update(hands, 0);
+
+    // Both wrists are exactly 1/64 away. Only the second inherits the history on a tie.
+    hands = {hand(0.484375f, ""), hand(0.515625f, "")};
+    filter.update(hands, 33);
+    require(hands[0].landmarks[0].x == 0.484375f && hands[1].landmarks[0].x > 0.5f &&
+                hands[1].landmarks[0].x < 0.515625f,
+            "equal distances preserve the original pairing order");
+}
+
 int main() {
     test_nearby_hands();
     test_new_hand();
+    test_one_remaining_hand();
+    test_equal_distance();
     wgr::TrackingRate rate;
     require(rate.due(0), "first frame");
     rate.observed(0, false);

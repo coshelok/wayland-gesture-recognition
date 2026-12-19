@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.49 — Preview hand matching
+
+- Separate single-hand wrist matching from two-hand pairing to make the loop bounds clear and resolve a GCC warning. Keep the existing smoothing rules and tie-breaking order.
+
 ## 0.0.48 — Optional fixed camera frame rate
 
 - Add `--fixed-fps` to temporarily disable exposure-driven frame rate changes on the selected V4L2 camera. Verify the setting and restore it on exit if WGR changed it.
