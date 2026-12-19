@@ -30,8 +30,8 @@ public:
 
     SDL_CameraID id() const { return id_; }
 
-    int permission() const;
-    bool format(SDL_CameraSpec& spec) const;
+    bool permission_denied() const;
+    void print_format(const RgbFrame& frame) const;
     static void list_devices();
 
 private:

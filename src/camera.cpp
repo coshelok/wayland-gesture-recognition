@@ -175,11 +175,20 @@ bool Camera::convert_to_rgb() {
         frame_->pitch, rgb_->format, SDL_COLORSPACE_SRGB, 0, rgb_->pixels, rgb_->pitch);
 }
 
-int Camera::permission() const {
-    return static_cast<int>(SDL_GetCameraPermissionState(camera_));
+bool Camera::permission_denied() const {
+    return SDL_GetCameraPermissionState(camera_) < 0;
 }
 
-bool Camera::format(SDL_CameraSpec& spec) const {
-    return SDL_GetCameraFormat(camera_, &spec);
+void Camera::print_format(const RgbFrame& frame) const {
+    SDL_CameraSpec spec{};
+    if (SDL_GetCameraFormat(camera_, &spec)) {
+        std::cout << "Camera output: " << spec.width << 'x' << spec.height;
+        if (spec.framerate_denominator > 0) {
+            std::cout << " @ " << double(spec.framerate_numerator) / spec.framerate_denominator
+                      << " FPS";
+        }
+        std::cout << " (negotiated)\n";
+    }
+    std::cout << "Actual RGB frame: " << frame.width << 'x' << frame.height << '\n';
 }
 } // namespace wgr

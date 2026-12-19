@@ -46,19 +46,6 @@ void run_self_test(wgr::HandLandmarker& detector) {
     std::cout << "MediaPipe RGB smoke test passed\n";
 }
 
-void print_camera_format(const wgr::Camera& camera, const wgr::RgbFrame& frame) {
-    SDL_CameraSpec spec{};
-    if (camera.format(spec)) {
-        std::cout << "Camera output: " << spec.width << 'x' << spec.height;
-        if (spec.framerate_denominator > 0) {
-            std::cout << " @ " << double(spec.framerate_numerator) / spec.framerate_denominator
-                      << " FPS";
-        }
-        std::cout << " (negotiated)\n";
-    }
-    std::cout << "Actual RGB frame: " << frame.width << 'x' << frame.height << '\n';
-}
-
 void log_gesture(const wgr::GestureEvent& event, const wgr::Settings& settings) {
     if (!settings.gesture_log || (event.phase == wgr::Phase::update && !settings.gesture_updates)) {
         return;
@@ -143,7 +130,7 @@ private:
                 throw std::runtime_error("Camera disconnected");
             }
         }
-        if (camera_.permission() < 0) {
+        if (camera_.permission_denied()) {
             gestures_.cancel(elapsed_ms(start_));
             throw std::runtime_error("Camera access denied");
         }
@@ -161,7 +148,7 @@ private:
     }
 
     void setup_first_frame(const wgr::RgbFrame& frame, float aspect) {
-        print_camera_format(camera_, frame);
+        camera_.print_format(frame);
         if (backend_) {
             window_controller_.emplace(*backend_, settings_.gain, settings_.mirror, settings_.smooth,
                                        aspect);

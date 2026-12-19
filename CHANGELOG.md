@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.77 — Camera status in the capture loop
+
+- Let `Camera` report the negotiated format and actual RGB dimensions. The event loop now asks directly whether camera access was denied.
+
 ## 0.0.76 — Setup and validation guide
 
 - Group camera options and window controls in the README. Keep validation goals in the roadmap and version history in the changelog, removing the separate requirements page.
