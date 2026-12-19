@@ -13,7 +13,7 @@ class WindowControl {
 public:
     explicit WindowControl(WindowBackend& backend, float gain = 1600, bool mirror = true,
                            bool smooth = true, float frame_aspect = 1.0f)
-        : backend_(backend), gain_(gain), mirror_(mirror), smooth_(smooth),
+        : backend_(backend), gain_x_(mirror ? -gain : gain), gain_y_(gain), smooth_(smooth),
           frame_aspect_(frame_aspect) {}
 
     void on_event(const GestureEvent& event) {
@@ -87,8 +87,8 @@ private:
             return;
         }
         filter_motion(event.x, y_in_frame_widths, event.timestamp_ms);
-        const float pixels_x = (filtered_x_ - pointer_reference_x_) * horizontal_gain();
-        const float pixels_y = (filtered_y_ - pointer_reference_y_) * gain_;
+        const float pixels_x = (filtered_x_ - pointer_reference_x_) * gain_x_;
+        const float pixels_y = (filtered_y_ - pointer_reference_y_) * gain_y_;
         const int dx = pointer_step(pixels_x);
         const int dy = pointer_step(pixels_y);
         if (!accept_move(event.timestamp_ms, dx, dy, pointer_dead_zone_px)) {
@@ -99,8 +99,8 @@ private:
             return;
         }
         // Advance only by the step we sent. The next frame can cover the remaining distance.
-        pointer_reference_x_ += dx / horizontal_gain();
-        pointer_reference_y_ += dy / gain_;
+        pointer_reference_x_ += dx / gain_x_;
+        pointer_reference_y_ += dy / gain_y_;
     }
 
     void begin_grab(std::int64_t timestamp_ms) {
@@ -120,13 +120,13 @@ private:
     }
 
     void move_window(const GestureEvent& event) {
-        if (!grabbing_ || !target_ || !std::isfinite(event.dx) || !std::isfinite(event.dy)) {
+        if (!target_ || !std::isfinite(event.dx) || !std::isfinite(event.dy)) {
             return;
         }
         // Grab offsets are measured from the start. Only send the part still to move.
         filter_motion(event.dx, event.dy / frame_aspect_, event.timestamp_ms);
-        const int dx = drag_step(filtered_x_ * horizontal_gain(), applied_drag_x_);
-        const int dy = drag_step(filtered_y_ * gain_, applied_drag_y_);
+        const int dx = drag_step(filtered_x_ * gain_x_, applied_drag_x_);
+        const int dy = drag_step(filtered_y_ * gain_y_, applied_drag_y_);
         if (!accept_move(event.timestamp_ms, dx, dy, drag_dead_zone_px)) {
             return;
         }
@@ -176,16 +176,15 @@ private:
         return static_cast<int>(std::lround(bounded_step));
     }
 
-    float horizontal_gain() const { return mirror_ ? -gain_ : gain_; }
-
     void reset_pointer() { has_pointer_reference_ = false; }
 
     WindowBackend& backend_;
-    float gain_;
+    // Pixels per frame width. Mirroring reverses only horizontal motion.
+    float gain_x_;
+    float gain_y_;
     float filtered_x_ = 0;
     float filtered_y_ = 0;
     std::int64_t last_sample_ms_ = 0;
-    bool mirror_;
     bool smooth_;
     bool armed_ = false;
     bool grabbing_ = false;

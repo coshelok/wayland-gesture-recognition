@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.80 — Pointer and window movement
+
+- Set the horizontal and vertical gains once for both cursor movement and dragging. Check that a stationary hand keeps the mirrored pointer still after a move.
+
 ## 0.0.79 — Window operations and Hyprland replies
 
 - Separate the window backend interface from gesture handling. Declare Hyprland requests and replies together so their implementations no longer depend on hand tracking.

@@ -150,8 +150,10 @@ int main() {
     hd.on_event({Gesture::pointer, Phase::update, 10, 0, 0});
     hd.on_event({Gesture::pointer, Phase::update, 43, 32.0f / 1280, 32.0f / 720});
     require(wide.cursor_x == -40 && wide.cursor_y == 40, "equal pixel travel on HD frame");
-    hd.on_event({Gesture::grab, Phase::begin, 80});
-    hd.on_event({Gesture::grab, Phase::update, 113, 0, 0, 32.0f / 1280, 32.0f / 720});
+    hd.on_event({Gesture::pointer, Phase::update, 76, 32.0f / 1280, 32.0f / 720});
+    require(wide.cursor_x == -40 && wide.cursor_y == 40, "a still hand stops the mirrored pointer");
+    hd.on_event({Gesture::grab, Phase::begin, 100});
+    hd.on_event({Gesture::grab, Phase::update, 133, 0, 0, 32.0f / 1280, 32.0f / 720});
     require(wide.window_x == wide.cursor_x && wide.window_y == wide.cursor_y, "same gain during drag");
     std::cout << "window control tests passed\n";
 }
