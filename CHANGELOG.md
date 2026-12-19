@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.74 — Hyprland coordinates
+
+- Let the coordinate parser handle whitespace for cursor positions, window positions and sizes. Keep rejecting extra text after the numbers.
+
 ## 0.0.73 — Hand geometry in one file
 
 - Keep the finger and palm calculations together in `src/pose.cpp`. The header now exposes just the `Pose` result and `classify()`.

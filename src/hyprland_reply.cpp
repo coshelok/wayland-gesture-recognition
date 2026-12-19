@@ -84,10 +84,10 @@ std::optional<WindowInfo> parse_window(std::string_view text) {
             not_fullscreen = true;
         }
         if (line.starts_with("at:")) {
-            at = parse_xy(trim(line.substr(3)));
+            at = parse_xy(line.substr(3));
         }
         if (line.starts_with("size:")) {
-            size = parse_xy(trim(line.substr(5)));
+            size = parse_xy(line.substr(5));
         }
         if (line.starts_with("pid:")) {
             auto value = trim(line.substr(4));
@@ -117,7 +117,7 @@ std::optional<WindowInfo> parse_cursor_and_window(std::string_view reply, XY& cu
     if (split == reply.npos) {
         return {};
     }
-    const auto position = parse_xy(trim(reply.substr(0, split)));
+    const auto position = parse_xy(reply.substr(0, split));
     if (!position) {
         return {};
     }

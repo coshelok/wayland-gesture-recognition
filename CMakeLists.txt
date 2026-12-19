@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.73 LANGUAGES C CXX)
+project(WGR VERSION 0.0.74 LANGUAGES C CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)

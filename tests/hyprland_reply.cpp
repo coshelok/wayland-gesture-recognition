@@ -49,9 +49,9 @@ int main() {
                 "reject malformed coordinates");
 
         XY cursor;
-        const auto batch = parse_cursor_and_window("-50, 120\n\n\n" + window(), cursor);
+        const auto batch = parse_cursor_and_window("\t-50, 120 \r\n\n\n" + window(), cursor);
         require(batch && batch->target.address == "0xabc123" && cursor.x == -50 && cursor.y == 120,
-                "batched cursor and window");
+                "batched cursor and window with whitespace around the coordinates");
         require(!parse_cursor_and_window("1,2\n" + window(), cursor) &&
                     !parse_cursor_and_window("bad\n\n\n" + window(), cursor) &&
                     !parse_cursor_and_window("1,2\n\n\nInvalid window", cursor),

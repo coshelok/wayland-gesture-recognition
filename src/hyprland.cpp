@@ -157,7 +157,7 @@ private:
 
         const auto info = active();
         const auto reply = hyprland_request(path_, "/cursorpos");
-        const auto position = reply ? parse_xy(trim(*reply)) : std::nullopt;
+        const auto position = reply ? parse_xy(*reply) : std::nullopt;
         if (!position) {
             return {};
         }
@@ -219,7 +219,7 @@ std::unique_ptr<WindowBackend> make_hyprland_backend() {
         throw std::runtime_error("Cannot contact Hyprland IPC: " + path);
     }
     const auto cursor = hyprland_request(path, "/cursorpos");
-    if (!cursor || !parse_xy(trim(*cursor))) {
+    if (!cursor || !parse_xy(*cursor)) {
         throw std::runtime_error(
             "Hyprland cursorpos unavailable: " + (cursor ? *cursor : std::string("IPC timeout")) +
             ". Check hyprctl cursorpos as the logged-in user.");
