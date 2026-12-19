@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.81 — First frame setup
+
+- Create the preview and window controller in the same first-frame setup step. The loop reuses the preview for each subsequent frame.
+
 ## 0.0.80 — Pointer and window movement
 
 - Set the horizontal and vertical gains once for both cursor movement and dragging. Check that a stationary hand keeps the mirrored pointer still after a move.

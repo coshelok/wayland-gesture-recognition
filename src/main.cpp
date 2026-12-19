@@ -99,7 +99,9 @@ public:
 
             recognize_hands(frame, aspect);
 #if WGR_PREVIEW
-            draw_preview(frame);
+            if (preview_) {
+                preview_->draw(frame, hands_, settings_.mirror);
+            }
 #endif
 
             stats_.record_frame(last_frame_ - read_start);
@@ -148,6 +150,11 @@ private:
 
     void setup_first_frame(const wgr::RgbFrame& frame, float aspect) {
         camera_.print_format(frame);
+#if WGR_PREVIEW
+        if (!settings_.headless) {
+            preview_.emplace(frame.width, frame.height);
+        }
+#endif
         if (backend_) {
             window_controller_.emplace(*backend_, settings_.gain, settings_.mirror, settings_.smooth,
                                        aspect);
@@ -181,18 +188,6 @@ private:
         }
         log_gesture(event, settings_);
     }
-
-#if WGR_PREVIEW
-    void draw_preview(const wgr::RgbFrame& frame) {
-        if (settings_.headless) {
-            return;
-        }
-        if (!preview_) {
-            preview_.emplace(frame.width, frame.height);
-        }
-        preview_->draw(frame, hands_, settings_.mirror);
-    }
-#endif
 
     const wgr::Settings& settings_;
     wgr::Camera& camera_;
