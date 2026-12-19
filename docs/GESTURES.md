@@ -8,7 +8,7 @@ Run `./build/wgr --gestures` to see recognition events without controlling the d
 
 | What to do | Result | Hold time |
 |---|---|---|
-| Show an open palm toward the camera | Arm gesture control and set the reference palm orientation | 350 ms |
+| Show an open palm toward the camera | Arm gesture control and set the reference palm orientation | 100 ms |
 | Move a relaxed or open hand | Move the pointer while armed and not grabbing | Continuous |
 | Close the four non-thumb fingers into a fist | Begin a grab; move the focused window if the pointer is inside it | 100 ms |
 | Move the closed fist | Update the grab displacement | Continuous |
@@ -33,7 +33,7 @@ Arming requires an open palm with absolute normal Z of at least 0.4. Holding wit
 
 ## Events and safety
 
-The terminal shows `ARMED` once the open palm has been held for 350 ms. Turning the fist to stop produces `DISARMED`. Tracking loss or another cancellation produces `DISARMED (automatic)`. With `--gestures` alone these messages describe the recognition state. Desktop input requires `--window-control`.
+The terminal shows `ARMED` once the open palm has been held for 100 ms. Turning the fist to stop produces `DISARMED`. Tracking loss or another cancellation produces `DISARMED (automatic)`. With `--gestures` alone these messages describe the recognition state. Desktop input requires `--window-control`.
 
 Internally, `GestureEngine` in [gestures.hpp](../include/wgr/gestures.hpp) uses the END phase for a completed activation or deliberate stop and CANCEL for a forced stop. Grab offsets are relative to the start of the grab. Image coordinates are normalized and unmirrored. Display and desktop motion handle mirroring separately.
 

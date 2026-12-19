@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.51 — Faster open-palm activation
+
+- Reduce the open-palm hold time from 350 ms to 100 ms for both initial activation and reactivation. Keep grab, release and fist-turn timings unchanged.
+
 ## 0.0.50 — Clearer gesture logs
 
 - Show `ARMED` after open-palm activation, `DISARMED` after a fist turn and `DISARMED (automatic)` on cancellation. Keep gesture timing and desktop actions unchanged.

@@ -122,7 +122,7 @@ public:
 
 private:
     // Hold durations and tracking timeout, in milliseconds.
-    static constexpr int activation_hold_ms = 350;
+    static constexpr int activation_hold_ms = 100;
     static constexpr int grab_hold_ms = 100;
     static constexpr int release_hold_ms = 60;
     static constexpr int turn_hold_ms = 150;

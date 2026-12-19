@@ -53,17 +53,20 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
         engine.observe({hand}, use_world_landmarks ? 1.77f : 1.0f, timestamp_ms, emit);
     };
     auto arm = [&](int start) {
-        for (int elapsed_ms = 0; elapsed_ms <= 400; elapsed_ms += 100) {
-            frame(open, start + elapsed_ms);
-        }
-        require(engine.armed() && events.back().gesture == Gesture::arm, "arm with open palm");
+        const auto before = events.size();
+        frame(open, start);
+        frame(open, start + 99);
+        require(!engine.armed() && events.size() == before, "wait for the full 100 ms palm hold");
+        frame(open, start + 100);
+        require(engine.armed() && events.size() == before + 1 && events.back().gesture == Gesture::arm,
+                "arm once after 100 ms with an open palm");
         require(gesture_label(events.back()) == "ARMED", "log activation as ARMED");
     };
     auto back = flipped(fist);
     frame(fist, 0);
     frame(fist, 100);
     require(events.empty(), "unarmed fist ignored");
-    arm(200);
+    arm(500);
     frame(fist, 650);
     frame(fist, 749);
     require(events.size() == 1, "wait for closed fist");
@@ -111,7 +114,7 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
                 events[events.size() - 2].gesture == Gesture::pointer,
             "back-facing fist stops free pointer without grabbing");
     require(gesture_label(events.back()) == "DISARMED", "log a deliberate stop");
-    arm(1700);
+    arm(2000);
     frame(fist, 2150);
     frame(fist, 2250);
     frame(back, 2300);
@@ -122,11 +125,11 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
             "back-facing fist cancels drag and disarms");
     const auto stopped = events.size();
     frame(fist, 2500);
-    frame(open, 2600);
-    frame(open, 2750);
+    frame(open, 2950);
+    frame(open, 3049);
     require(events.size() == stopped, "stop persists until open palm hold");
-    frame(fist, 2780);
-    arm(2800);
+    frame(fist, 3080);
+    arm(3100);
     frame(fist, 3250);
     frame(fist, 3350);
     engine.observe({}, 1, 3380, emit);
@@ -136,10 +139,10 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     require(gesture_label(events[events.size() - 2]) == "GRAB CANCEL" &&
                 gesture_label(events.back()) == "DISARMED (automatic)",
             "distinguish tracking loss from a deliberate stop");
-    arm(3400);
+    arm(3700);
     engine.tick(4001, emit);
     require(!engine.armed(), "timeout disarm");
-    arm(4100);
+    arm(4400);
     engine.observe({open, open}, 1, 4550, emit);
     require(!engine.armed(), "ambiguous hands disarm");
 }
@@ -153,12 +156,9 @@ void test_hand_change(Hand open, Hand fist) {
 
     open.handedness = "Left";
     open.handedness_score = 0.95f;
-    engine.observe({open}, 1, 0, emit);
-    engine.observe({open}, 1, 200, emit);
-    engine.observe({open}, 1, 349, emit);
-    require(!engine.armed(), "wait for the full activation time");
+    engine.observe({open}, 1, 250, emit);
     engine.observe({open}, 1, 350, emit);
-    require(engine.armed(), "arm after 350 ms");
+    require(engine.armed(), "arm before checking hand changes");
 
     // A single uncertain label must not interrupt the grab.
     fist.handedness = "Right";
