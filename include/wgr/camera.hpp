@@ -22,11 +22,11 @@ public:
     Camera(const Camera&) = delete;
     Camera& operator=(const Camera&) = delete;
 
-    // Nonblocking. Discards queued stale frames instead of accumulating latency.
-    bool read();
-    RgbFrame frame() const;
+    // Nonblocking. An empty frame means no usable image is available yet.
+    RgbFrame read();
 
     std::uint64_t conversion_drops() const { return conversion_drops_; }
+    std::uint64_t skipped_frames() const { return skipped_frames_; }
 
     SDL_CameraID id() const { return id_; }
 
@@ -43,6 +43,7 @@ private:
     SDL_Camera* camera_ = nullptr;
     SDL_Surface* frame_ = nullptr;
     std::uint64_t conversion_drops_ = 0;
+    std::uint64_t skipped_frames_ = 0;
     Uint64 next_warning_ms_ = 0;
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgb_{nullptr, &SDL_DestroySurface};
 };

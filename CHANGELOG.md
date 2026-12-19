@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.47 — Camera buffer lifetime and timing
+
+- Return the SDL camera buffer immediately after a successful conversion. Keep borrowing native RGB24 pixels until the next read.
+- Report camera wait time, successful read time and the number of queued frames skipped by WGR in `--stats`.
+
 ## 0.0.46 — Window drag performance
 
 - Read the cursor position and focused window in one Hyprland request at grab start and during movement. Verify the window before each move and wait for success before moving the cursor.

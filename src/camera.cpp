@@ -53,6 +53,10 @@ SDL_Camera* open_native(SDL_CameraID id, int fps) {
     // request lets SDL open the device in its own native format.
     return SDL_OpenCamera(id, selected_mode);
 }
+
+RgbFrame rgb_frame(const SDL_Surface& surface) {
+    return {static_cast<const std::uint8_t*>(surface.pixels), surface.w, surface.h, surface.pitch};
+}
 } // namespace
 
 void Camera::list_devices() {
@@ -112,15 +116,18 @@ Camera::~Camera() {
     }
 }
 
-bool Camera::read() {
+RgbFrame Camera::read() {
     if (!acquire_latest_frame()) {
-        return false;
+        return {};
     }
     if (frame_->format == SDL_PIXELFORMAT_RGB24) {
-        return true;
+        // The caller borrows these pixels until the next read.
+        return rgb_frame(*frame_);
     }
     if (convert_to_rgb()) {
-        return true;
+        // The RGB buffer now owns the pixels. SDL can reuse its camera buffer immediately.
+        release_frame();
+        return rgb_frame(*rgb_);
     }
 
     // A failed conversion can leave a partial image in the RGB buffer.
@@ -133,7 +140,7 @@ bool Camera::read() {
         next_warning_ms_ = now + 5000;
     }
     release_frame();
-    return false;
+    return {};
 }
 
 bool Camera::acquire_latest_frame() {
@@ -149,6 +156,7 @@ bool Camera::acquire_latest_frame() {
             break;
         }
         release_frame();
+        ++skipped_frames_;
         frame_ = newer;
     }
     return true;
@@ -165,14 +173,6 @@ bool Camera::convert_to_rgb() {
     return SDL_ConvertPixelsAndColorspace(
         frame_->w, frame_->h, frame_->format, SDL_GetSurfaceColorspace(frame_), 0, frame_->pixels,
         frame_->pitch, rgb_->format, SDL_COLORSPACE_SRGB, 0, rgb_->pixels, rgb_->pitch);
-}
-
-RgbFrame Camera::frame() const {
-    if (!frame_) {
-        return {};
-    }
-    const auto* source = frame_->format == SDL_PIXELFORMAT_RGB24 ? frame_ : rgb_.get();
-    return {static_cast<const std::uint8_t*>(source->pixels), source->w, source->h, source->pitch};
 }
 
 int Camera::permission() const {

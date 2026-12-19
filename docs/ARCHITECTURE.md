@@ -63,7 +63,7 @@ You do not need to understand Unix sockets, Wayland callbacks or MediaPipe memor
 ## Important implementation details
 
 - SDL3 camera capture defaults to the highest native pixel count. The frame rate closest to the requested FPS breaks ties. Explicit dimensions request a scaled output.
-- `Camera::read()` acquires a frame and skips up to eight older frames if newer ones are queued. It uses RGB24 frames directly and converts other formats at the same dimensions. If conversion fails, it releases the frame and returns `false` so the main loop can keep checking for tracking loss.
+- `Camera::read()` skips up to eight older frames when newer ones are queued. It returns an `RgbFrame` whose pixels remain valid until the next read or camera destruction. Native RGB24 pixels belong to SDL. For other formats, WGR converts the image at the same dimensions into its own buffer and immediately releases the original to SDL. An empty queue or a failed conversion returns an empty frame so the loop can still check for tracking loss.
 - MediaPipe runs locally in VIDEO mode on the CPU. Input timestamps increase monotonically. In `HandLandmarker::detect()`, `create_image()` removes row padding when needed. After detection, `read_hands()` copies the results before MediaPipe releases its memory.
 - Each hand needs 21 valid image landmarks in normalized coordinates. A second set of 21 landmarks in meters is optional. If those world landmarks are missing or invalid, WGR uses the image coordinates for pose recognition.
 - Adaptive inference searches at up to 10 Hz when no hand is detected, runs on received frames while a hand is detected and keeps full-rate inference for 400 ms after loss. This does not change the physical camera rate.

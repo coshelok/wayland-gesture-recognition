@@ -132,19 +132,22 @@ void run_camera(const wgr::Settings& settings, wgr::HandLandmarker* detector) {
             gestures.cancel(elapsed_ms(start), emit_gesture);
             throw std::runtime_error("Camera access denied");
         }
-        if (!camera.read()) {
+        const auto read_start = Clock::now();
+        const auto frame = camera.read();
+        if (!frame.pixels) {
             gestures.tick(elapsed_ms(start), emit_gesture);
             if (Clock::now() - last_frame > std::chrono::seconds(10)) {
                 throw std::runtime_error(
                     "No usable camera frames for 10 seconds. Check camera access and format.");
             }
+            const auto wait_start = Clock::now();
             SDL_Delay(3);
+            stats.record_wait(Clock::now() - wait_start);
             continue;
         }
 
         const auto frame_time = Clock::now();
         last_frame = frame_time;
-        const auto frame = camera.frame();
         const float aspect = static_cast<float>(frame.width) / frame.height;
         if (!frame_format_known) {
             print_camera_format(camera, frame);
@@ -178,11 +181,11 @@ void run_camera(const wgr::Settings& settings, wgr::HandLandmarker* detector) {
             preview->draw(frame, hands, settings.mirror);
         }
 #endif
-        stats.record_frame();
+        stats.record_frame(frame_time - read_start);
         const auto now = Clock::now();
         if (settings.stats) {
             stats.print_if_due(std::cout, now, hands.size(), camera.conversion_drops(),
-                               settings.window_control);
+                               camera.skipped_frames(), settings.window_control);
         }
         if (settings.frame_limit > 0 && stats.total_frames() >= settings.frame_limit) {
             gestures.cancel(elapsed_ms(start), emit_gesture);
