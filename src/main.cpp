@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
-#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -163,8 +163,8 @@ private:
     void setup_first_frame(const wgr::RgbFrame& frame, float aspect) {
         print_camera_format(camera_, frame);
         if (backend_) {
-            window_controller_ = std::make_unique<wgr::WindowControl>(
-                *backend_, settings_.gain, settings_.mirror, settings_.smooth, aspect);
+            window_controller_.emplace(*backend_, settings_.gain, settings_.mirror, settings_.smooth,
+                                       aspect);
         }
     }
 
@@ -202,7 +202,7 @@ private:
             return;
         }
         if (!preview_) {
-            preview_ = std::make_unique<wgr::Preview>(frame.width, frame.height);
+            preview_.emplace(frame.width, frame.height);
         }
         preview_->draw(frame, hands_, settings_.mirror);
     }
@@ -212,9 +212,10 @@ private:
     wgr::Camera& camera_;
     wgr::HandLandmarker* detector_; // Null in camera-only mode.
     wgr::WindowBackend* backend_;   // Null unless window control is enabled.
-    std::unique_ptr<wgr::WindowControl> window_controller_;
+    // Both objects need the actual frame dimensions, which are unknown at startup.
+    std::optional<wgr::WindowControl> window_controller_;
 #if WGR_PREVIEW
-    std::unique_ptr<wgr::Preview> preview_;
+    std::optional<wgr::Preview> preview_;
 #endif
     const Clock::time_point start_ = Clock::now();
     Clock::time_point last_frame_ = start_;

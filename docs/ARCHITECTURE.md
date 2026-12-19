@@ -61,6 +61,8 @@ Start with `main()` at the bottom of [src/main.cpp](../src/main.cpp). It selects
 4. `recognize_hands()` checks whether the detector is due. It passes raw landmarks to `gestures_.observe()`.
 5. In preview mode, `draw_preview()` draws the frame and the latest hand positions. The loop records statistics and checks the frame limit.
 
+`CameraLoop` stores the window controller and preview in two `std::optional` members. Both start empty because the frame dimensions are unknown. On the first usable frame, `emplace()` constructs each enabled object directly inside the loop. Later frames reuse it. When the loop goes out of scope, even after an exception, C++ destroys the objects before the camera closes and SDL shuts down.
+
 The `CameraLoop` constructor gives `GestureEngine` one function to call for every event. The engine stores it as `emit_`. Whenever you see `emit_(...)` in [gestures.hpp](../include/wgr/gestures.hpp), follow the event to `CameraLoop::handle_gesture()` for desktop control and logging. The same function handles events from a new observation, a timeout (`tick()`) or a forced stop (`cancel()`).
 
 To follow a fist grab from detection to desktop movement, start inside `recognize_hands()`. The [gesture state diagram](GESTURES.md#gesture-states) shows when `GestureEngine` changes the value of `state_`.

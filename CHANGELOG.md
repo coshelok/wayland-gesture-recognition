@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.58 — Camera loop resources
+
+- Store the window controller and preview directly in `CameraLoop` using `std::optional`. Create each object only when its mode is enabled and the first frame supplies the dimensions.
+
 ## 0.0.57 — Explicit gesture states
 
 - Replace the two control flags in `GestureEngine` with one `State` enum. The three cases in `observe()` match the gesture state diagram.
