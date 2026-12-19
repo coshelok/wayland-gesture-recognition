@@ -16,11 +16,10 @@ public:
     explicit TrackingRate(bool adaptive = true) : adaptive_(adaptive) {}
 
     bool due(std::int64_t timestamp_ms) const {
-        return !adaptive_ || !started_ || timestamp_ms <= active_until_ || timestamp_ms >= next_search_;
+        return !adaptive_ || timestamp_ms <= active_until_ || timestamp_ms >= next_search_;
     }
 
     void observed(std::int64_t timestamp_ms, bool present) {
-        started_ = true;
         if (present) {
             active_until_ = timestamp_ms + active_grace_ms;
         }
@@ -33,9 +32,8 @@ private:
     static constexpr int idle_interval_ms = 100;
 
     bool adaptive_;
-    bool started_ = false;
     std::int64_t active_until_ = -1;
-    std::int64_t next_search_ = 0;
+    std::int64_t next_search_ = 0; // Search on the first frame.
 };
 
 inline float motion_alpha(float distance, float elapsed_seconds) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.72 — Adaptive detection timing
+
+- Use the initial search time to schedule the first frame. Test the 100 ms idle interval and the 400 ms full-rate tracking window at their boundaries.
+
 ## 0.0.71 — Palm activation after a hand change
 
 - Fix unintended activation when tracking pauses for more than 200 ms just after a hand change. The returning palm must complete a fresh 100 ms hold.

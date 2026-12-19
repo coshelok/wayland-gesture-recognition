@@ -96,24 +96,30 @@ void test_equal_distance() {
             "equal distances preserve the original pairing order");
 }
 
+void test_tracking_rate() {
+    wgr::TrackingRate rate;
+    require(rate.due(0), "first frame");
+    rate.observed(0, false);
+    require(!rate.due(99) && rate.due(100), "search every 100 ms while idle");
+    rate.observed(100, true);
+    require(rate.due(133), "track on the next frame");
+    rate.observed(499, false);
+    require(rate.due(500), "track through 400 ms after the last visible hand");
+    require(!rate.due(501) && rate.due(599), "return to idle");
+
+    wgr::TrackingRate full(false);
+    full.observed(0, false);
+    require(full.due(1), "full rate override");
+}
+
 int main() {
+    test_tracking_rate();
     test_smoothing_weight();
     test_uncertain_handedness();
     test_nearby_hands();
     test_new_hand();
     test_one_remaining_hand();
     test_equal_distance();
-    wgr::TrackingRate rate;
-    require(rate.due(0), "first frame");
-    rate.observed(0, false);
-    require(!rate.due(33) && rate.due(100), "idle rate");
-    rate.observed(100, true);
-    require(rate.due(133) && rate.due(499), "active rate");
-    rate.observed(499, false);
-    require(!rate.due(510) && rate.due(599), "return to idle");
-    wgr::TrackingRate full(false);
-    full.observed(0, false);
-    require(full.due(1), "full rate override");
     wgr::LandmarkFilter filter;
     std::vector<wgr::Hand> hands{hand(0.2f)};
     filter.update(hands, 0);
