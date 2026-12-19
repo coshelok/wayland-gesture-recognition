@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.85 — Desktop control declarations
+
+- Declare `VirtualPointer` alongside `WindowBackend` in `window_backend.hpp`. Keep Wayland types, callbacks and connection cleanup in `src/virtual_pointer.cpp`.
+
 ## 0.0.84 — Model setup in the README
 
 - Keep the MediaPipe version, model download, verification steps and custom model option together in the main build guide.

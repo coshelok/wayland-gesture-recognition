@@ -1,4 +1,4 @@
-#include <wgr/virtual_pointer.hpp>
+#include <wgr/window_backend.hpp>
 #include <wayland-client.h>
 #include "wlr-virtual-pointer-client-protocol.h"
 #include <chrono>

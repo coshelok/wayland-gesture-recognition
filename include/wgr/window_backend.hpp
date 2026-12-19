@@ -24,4 +24,20 @@ public:
 };
 
 std::unique_ptr<WindowBackend> make_hyprland_backend();
+
+// The Hyprland backend uses Wayland for relative cursor motion without button presses.
+class VirtualPointer {
+public:
+    VirtualPointer();
+    ~VirtualPointer();
+    VirtualPointer(const VirtualPointer&) = delete;
+    VirtualPointer& operator=(const VirtualPointer&) = delete;
+    bool move(int dx, int dy);
+    // Ensure earlier motion was processed before querying the active window.
+    bool sync();
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
 } // namespace wgr

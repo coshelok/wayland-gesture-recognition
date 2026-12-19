@@ -41,11 +41,11 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 | [src/pose.cpp](../src/pose.cpp), [pose.hpp](../include/wgr/pose.hpp) | Reads the landmarks of one hand in one frame to determine finger positions, palm orientation and pointer coordinates. |
 | [gestures.hpp](../include/wgr/gestures.hpp) | Tracks poses across frames, checks hold times and emits gesture events. |
 | [window_control.hpp](../include/wgr/window_control.hpp) | Translate gesture events into pointer and window movement. |
-| [window_backend.hpp](../include/wgr/window_backend.hpp) | Define the window identity and the desktop operations shared by Hyprland and the test backend. |
+| [window_backend.hpp](../include/wgr/window_backend.hpp) | Define the window identity and desktop operations shared by Hyprland and the test backend. Declare the virtual pointer used by Hyprland. |
 | [src/hyprland.cpp](../src/hyprland.cpp) | Check window identity and move or float windows. |
 | [src/hyprland_ipc.cpp](../src/hyprland_ipc.cpp), [hyprland_ipc.hpp](../include/wgr/hyprland_ipc.hpp) | Declare the request and reply functions in the header. Send commands and read replies over the Unix socket in the source file. |
 | [src/hyprland_reply.cpp](../src/hyprland_reply.cpp) | Parse and validate window records and cursor coordinates from Hyprland replies. |
-| [src/virtual_pointer.cpp](../src/virtual_pointer.cpp), [virtual_pointer.hpp](../include/wgr/virtual_pointer.hpp) | Move the real cursor using the Wayland virtual pointer protocol. |
+| [src/virtual_pointer.cpp](../src/virtual_pointer.cpp) | Implement `VirtualPointer` and manage its Wayland connection. Only this file needs the Wayland protocol headers. |
 | [src/preview.cpp](../src/preview.cpp), [preview.hpp](../include/wgr/preview.hpp) | Draw the camera image and hand skeleton in an optional SDL3 window. |
 | [tests/](../tests/) | Independent tests for frame statistics, tracking, gestures, window-control logic, Unix socket exchange and Hyprland reply parsing. |
 | [CMakeLists.txt](../CMakeLists.txt) | Configure dependencies, build the executable and register tests. |

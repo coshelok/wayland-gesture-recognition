@@ -1,6 +1,5 @@
 #include <wgr/window_backend.hpp>
 #include <wgr/hyprland_ipc.hpp>
-#include <wgr/virtual_pointer.hpp>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
