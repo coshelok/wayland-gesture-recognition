@@ -13,7 +13,7 @@ Pose classify(const Hand& hand, float aspect) {
     // World landmarks share a single unit. Image X and Z use the frame width,
     // so convert them to the same scale as Y before measuring distances.
     auto points = hand.has_world_landmarks ? hand.world_landmarks : hand.landmarks;
-    for (auto& point : points) {
+    for (Point3& point : points) {
         if (!hand.has_world_landmarks) {
             point.x *= aspect;
             point.z *= aspect;
@@ -33,10 +33,12 @@ Pose classify(const Hand& hand, float aspect) {
 
     int extended_fingers = 0;
     int curled_fingers = 0;
-    // Each non-thumb finger has four landmarks, starting with the index finger at 5.
-    for (int base_index = 5; base_index <= 17; base_index += 4) {
-        const auto state =
-            classify_finger(wrist, points[base_index], points[base_index + 1], points[base_index + 3]);
+    // Finger bases in order from the index finger to the little finger.
+    for (int base_index : {5, 9, 13, 17}) {
+        const Point3 base = points[base_index];
+        const Point3 middle_joint = points[base_index + 1];
+        const Point3 tip = points[base_index + 3];
+        const FingerState state = classify_finger(wrist, base, middle_joint, tip);
         if (state == FingerState::invalid) {
             return {};
         }
@@ -49,7 +51,9 @@ Pose classify(const Hand& hand, float aspect) {
 
     const Point3 normal = palm_normal(wrist, index_base, little_base);
     const float normal_length = std::hypot(normal.x, normal.y, normal.z);
-    if (!std::isfinite(normal_length) || normal_length < min_relative_normal_length * palm_width * palm_width) {
+    // The cross product scales with area. Use the same scale for the minimum length.
+    const float min_normal_length = min_relative_normal_length * palm_width * palm_width;
+    if (!std::isfinite(normal_length) || normal_length < min_normal_length) {
         return {};
     }
 
@@ -59,29 +63,29 @@ Pose classify(const Hand& hand, float aspect) {
     const float thumb_to_index = distance_3d(thumb_tip, index_tip);
     const float thumb_to_middle = distance_3d(thumb_tip, middle_tip);
     const float index_to_middle = distance_3d(index_tip, middle_tip);
-    const float spread = std::max({thumb_to_index, thumb_to_middle, index_to_middle}) / palm_width;
-
-    // The wrist and four knuckles define the pointer position in the camera image.
-    float x = 0;
-    float y = 0;
-    for (int landmark_index : {0, 5, 9, 13, 17}) {
-        x += hand.landmarks[landmark_index].x / 5;
-        y += hand.landmarks[landmark_index].y / 5;
-    }
-    if (!std::isfinite(spread) || !std::isfinite(x) || !std::isfinite(y)) {
+    const float widest_gap = std::max({thumb_to_index, thumb_to_middle, index_to_middle});
+    const float spread = widest_gap / palm_width;
+    if (!std::isfinite(spread)) {
         return {};
     }
 
-    // Starting a grab requires all four fingers. One uncertain finger is
-    // acceptable while holding, so a noisy landmark won't release the window.
-    return {
-        .valid = true,
-        .open = extended_fingers == 4 && spread > open_palm_spread,
-        .fist = curled_fingers == 4,
-        .holding = curled_fingers >= 3 && extended_fingers == 0,
-        .x = x,
-        .y = y,
-        .normal_z = normal.z / normal_length,
-    };
+    // Average the wrist and four knuckles using the original image coordinates.
+    Pose pose{};
+    for (int landmark_index : {0, 5, 9, 13, 17}) {
+        const Point3 point = hand.landmarks[landmark_index];
+        pose.x += point.x / 5;
+        pose.y += point.y / 5;
+    }
+    if (!std::isfinite(pose.x) || !std::isfinite(pose.y)) {
+        return {};
+    }
+
+    pose.valid = true;
+    pose.normal_z = normal.z / normal_length;
+    pose.open = extended_fingers == 4 && spread > open_palm_spread;
+    // All four fingers must curl to start a grab. One uncertain finger can keep it going.
+    pose.fist = curled_fingers == 4;
+    pose.holding = curled_fingers >= 3 && extended_fingers == 0;
+    return pose;
 }
 } // namespace wgr

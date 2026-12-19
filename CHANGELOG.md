@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.62 — Hand pose calculations
+
+- Name the finger landmarks, palm orientation threshold and widest fingertip gap in `classify()`. Show how each field of the resulting pose is calculated.
+
 ## 0.0.61 — Hand preview coordinates
 
 - Move the coordinate conversion into `preview_point()`. Calculate each landmark's pixel position once per frame and reuse it for both lines and dots.
