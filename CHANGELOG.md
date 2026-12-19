@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.73 — Hand geometry in one file
+
+- Keep the finger and palm calculations together in `src/pose.cpp`. The header now exposes just the `Pose` result and `classify()`.
+
 ## 0.0.72 — Adaptive detection timing
 
 - Use the initial search time to schedule the first frame. Test the 100 ms idle interval and the 400 ms full-rate tracking window at their boundaries.

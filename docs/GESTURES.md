@@ -59,7 +59,7 @@ MediaPipe provides 21 points for each hand. For each frame, `classify()` in [src
 - Palm orientation: the cross product of wrist-to-index-base and wrist-to-little-finger-base vectors defines a normal to the palm plane. Its normalized Z component is compared with the sign recorded when arming.
 - Pointer position: average image position of the wrist and four finger bases (landmarks 0, 5, 9, 13 and 17).
 
-[`classify_finger()`](../include/wgr/pose.hpp) checks two measurements. A straight finger has a bend cosine close to −1 because the directions from the middle joint to the base and to the tip are opposite. Reach compares the distances from the wrist to the tip and to the base. For example, 12 cm divided by 8 cm gives a reach ratio of 1.5. An extended finger needs both a straight shape and enough reach. A sharp bend or a short reach can each indicate a curled finger.
+[`classify_finger()`](../src/pose.cpp) checks two measurements. A straight finger has a bend cosine close to −1 because the directions from the middle joint to the base and to the tip are opposite. Reach compares the distances from the wrist to the tip and to the base. For example, 12 cm divided by 8 cm gives a reach ratio of 1.5. An extended finger needs both a straight shape and enough reach. A sharp bend or a short reach can each indicate a curled finger.
 
 To calculate fingertip spread, `classify()` measures the three distances between the tips of the thumb, index finger and middle finger. It divides the widest gap by the palm width, measured between the bases of the index and little fingers. A gap of 6 cm across a palm 10 cm wide gives a spread of 0.6.
 
