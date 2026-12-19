@@ -93,12 +93,14 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     const auto before_turn = events.size();
     frame(sideways, 1140);
     frame(back, 1190);
-    frame(back, 1300);
+    frame(back, 1289);
     require(engine.armed() && events.size() == before_turn, "pause immediately during turn");
     frame(fist, 1320);
     require(events.back().phase == Phase::update && events.size() == before_turn + 1,
             "brief turn resumes drag");
     frame(open, 1350);
+    frame(open, 1409);
+    require(events.back().phase == Phase::update, "wait for the full 60 ms before release");
     frame(open, 1410);
     require(events.back().gesture == Gesture::grab && events.back().phase == Phase::end,
             "opening hand releases");
@@ -108,7 +110,9 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     require(gesture_label(events.back()) == "POINTER UPDATE", "keep the pointer update label");
 
     frame(back, 1500);
-    frame(back, 1650);
+    frame(back, 1599);
+    require(engine.armed(), "a 99 ms fist turn keeps pointer control armed");
+    frame(back, 1600);
     require(!engine.armed() && events.back().gesture == Gesture::disarm &&
                 events.back().phase == Phase::end &&
                 events[events.size() - 2].gesture == Gesture::pointer,
@@ -118,7 +122,10 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     frame(fist, 2150);
     frame(fist, 2250);
     frame(back, 2300);
-    frame(back, 2450);
+    frame(back, 2399);
+    require(engine.armed() && events.back().phase == Phase::begin,
+            "a 99 ms fist turn pauses the drag without cancelling it");
+    frame(back, 2400);
     require(!engine.armed() && events.back().gesture == Gesture::disarm &&
                 events[events.size() - 2].gesture == Gesture::grab &&
                 events[events.size() - 2].phase == Phase::cancel,

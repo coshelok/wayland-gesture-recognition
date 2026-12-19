@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.52 — Faster fist-turn stop
+
+- Reduce the fist-turn hold from 150 ms to 100 ms for both pointer control and window dragging. Activation and grab still take 100 ms, and release takes 60 ms.
+
 ## 0.0.51 — Faster open-palm activation
 
 - Reduce the open-palm hold time from 350 ms to 100 ms for both initial activation and reactivation. Keep grab, release and fist-turn timings unchanged.

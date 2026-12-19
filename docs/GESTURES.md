@@ -13,7 +13,7 @@ Run `./build/wgr --gestures` to see recognition events without controlling the d
 | Close the four non-thumb fingers into a fist | Begin a grab; move the focused window if the pointer is inside it | 100 ms |
 | Move the closed fist | Update the grab displacement | Continuous |
 | Open or relax the fist | Release the grab and resume free pointer control | 60 ms outside the holding pose |
-| Turn the closed fist so the back faces the camera | Cancel the grab and disarm | 150 ms |
+| Turn the closed fist so the back faces the camera | Cancel the grab and disarm | 100 ms |
 
 The hold times are minimum durations evaluated on detected frames, not guarantees of end-to-end response time. During a fist turn, movement pauses. To resume control after disarming, show your open palm to the camera again.
 
