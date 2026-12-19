@@ -17,6 +17,8 @@ Run `./build/wgr --gestures` to see recognition events without controlling the d
 
 The hold times are minimum durations evaluated on detected frames, not guarantees of end-to-end response time. During a fist turn, movement pauses. To resume control after disarming, show your open palm to the camera again.
 
+Pointer and window movement follow a 30 ms schedule. WGR accepts a movement sample up to 5 ms early to accommodate uneven camera timing. For example, an update arriving after 29 ms can move the window immediately. WGR only sends motion based on detected hand positions.
+
 A focused tiled window is temporarily made floating on grab. Release or cancellation attempts to return it to tiling. An already floating window remains floating. Applied movement is not undone. This is not a native mouse-button drag; no button press or cursor icon change is injected.
 
 ## How recognition works

@@ -63,8 +63,36 @@ void test_grab_without_window() {
     require(backend.cursor_x == 20, "resume pointer movement after release");
 }
 
+void test_uneven_frames() {
+    Fake backend;
+    WindowControl control(backend, 1000, false, false);
+    control.on_event({Gesture::arm, Phase::end, 0});
+
+    // A 30 FPS camera can deliver three updates 33, 29 and 38 ms apart.
+    control.on_event({Gesture::pointer, Phase::update, 10, .20f, .20f});
+    control.on_event({Gesture::pointer, Phase::update, 43, .21f, .20f});
+    control.on_event({Gesture::pointer, Phase::update, 72, .22f, .20f});
+    require(backend.cursor_x == 20, "apply the pointer sample that arrived 1 ms early");
+    control.on_event({Gesture::pointer, Phase::update, 110, .23f, .20f});
+    require(backend.cursor_x == 30, "keep the total pointer displacement");
+
+    control.on_event({Gesture::grab, Phase::begin, 200});
+    auto drag = [&](int time_ms, float offset) {
+        control.on_event({Gesture::grab, Phase::update, time_ms, 0, 0, offset, 0});
+    };
+    drag(224, .01f);
+    require(backend.move_calls == 0, "reject a drag more than 5 ms early");
+    drag(225, .02f);
+    require(backend.window_x == 20, "allow a drag up to 5 ms early");
+    drag(250, .03f);
+    require(backend.move_calls == 1, "early updates cannot accumulate a timing advantage");
+    drag(255, .04f);
+    require(backend.move_calls == 2 && backend.window_x == 40, "apply the latest drag offset");
+}
+
 int main() {
     test_grab_without_window();
+    test_uneven_frames();
     Fake backend;
     WindowControl control(backend, 1000, true, false);
     auto grab = [&](Phase phase, int time_ms, float offset_x = 0, float offset_y = 0) {

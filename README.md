@@ -86,6 +86,8 @@ c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
 ./build/wgr --window-control
 ```
 
+WGR schedules cursor and window moves 30 ms apart. It accepts a camera sample up to 5 ms early so a small variation in frame timing does not delay motion by a whole frame. The camera rate and gesture hold times stay the same.
+
 To diagnose slow dragging, run `./build/wgr --window-control --stats`. Compare a stationary fist with a moving fist. `Mean detection` measures each detector call, including image preparation. `Control/frame` measures the time spent handling desktop events, including waits for Hyprland, averaged over all processed frames in that interval. At 30 FPS the entire frame has about 33.3 ms.
 
 If FPS stays low after release, run `./build/wgr --camera-only --headless --stats --frames 150` under the same lighting. Compare the lines after the first second.

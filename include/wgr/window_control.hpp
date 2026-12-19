@@ -69,10 +69,24 @@ public:
 private:
     static constexpr int pointer_reset_ms = 200;
     static constexpr int move_interval_ms = 30;
+    static constexpr int early_tolerance_ms = 5;
     static constexpr int pointer_dead_zone_px = 2;
     static constexpr int drag_dead_zone_px = 3;
     static constexpr int max_step_px = 80;
     static constexpr float max_drag_offset_px = 2500.0f;
+
+    bool accept_move(std::int64_t timestamp_ms, int dx, int dy, int dead_zone_px) {
+        if (std::abs(dx) < dead_zone_px && std::abs(dy) < dead_zone_px) {
+            return false;
+        }
+        // A slightly early camera frame would otherwise wait a whole extra frame.
+        if (timestamp_ms < next_move_ms_ - early_tolerance_ms) {
+            return false;
+        }
+        // Early moves keep the original schedule. Late moves start a new interval.
+        next_move_ms_ = std::max(timestamp_ms, next_move_ms_) + move_interval_ms;
+        return true;
+    }
 
     void move_pointer(const GestureEvent& event) {
         if (!std::isfinite(event.x) || !std::isfinite(event.y)) {
@@ -87,19 +101,15 @@ private:
             pointer_reference_y_ = filtered_y_;
             has_pointer_reference_ = true;
             last_sample_ms_ = event.timestamp_ms;
-            last_move_ms_ = last_sample_ms_;
+            next_move_ms_ = event.timestamp_ms + move_interval_ms;
             return;
         }
         filter_motion(event.x, event.y / frame_aspect_, event.timestamp_ms);
-        if (event.timestamp_ms - last_move_ms_ < move_interval_ms) {
-            return;
-        }
         const int dx = pointer_step((filtered_x_ - pointer_reference_x_) * horizontal_gain());
         const int dy = pointer_step((filtered_y_ - pointer_reference_y_) * gain_);
-        if (std::abs(dx) < pointer_dead_zone_px && std::abs(dy) < pointer_dead_zone_px) {
+        if (!accept_move(event.timestamp_ms, dx, dy, pointer_dead_zone_px)) {
             return;
         }
-        last_move_ms_ = event.timestamp_ms;
         if (!backend_.pointer(dx, dy)) {
             reset_pointer();
             return;
@@ -120,7 +130,7 @@ private:
         filtered_x_ = 0;
         filtered_y_ = 0;
         last_sample_ms_ = timestamp_ms;
-        last_move_ms_ = timestamp_ms;
+        next_move_ms_ = timestamp_ms + move_interval_ms;
         reset_pointer();
     }
 
@@ -130,15 +140,11 @@ private:
         }
         // Grab offsets are measured from the start. Only send the part still to move.
         filter_motion(event.dx, event.dy / frame_aspect_, event.timestamp_ms);
-        if (event.timestamp_ms - last_move_ms_ < move_interval_ms) {
-            return;
-        }
         const int dx = drag_step(filtered_x_ * horizontal_gain(), applied_drag_x_);
         const int dy = drag_step(filtered_y_ * gain_, applied_drag_y_);
-        if (std::abs(dx) < drag_dead_zone_px && std::abs(dy) < drag_dead_zone_px) {
+        if (!accept_move(event.timestamp_ms, dx, dy, drag_dead_zone_px)) {
             return;
         }
-        last_move_ms_ = event.timestamp_ms;
         if (!backend_.move(*target_, dx, dy)) {
             finish_grab();
             return;
@@ -199,6 +205,6 @@ private:
     float pointer_reference_y_ = 0;
     int applied_drag_x_ = 0;
     int applied_drag_y_ = 0;
-    std::int64_t last_move_ms_ = 0;
+    std::int64_t next_move_ms_ = 0;
 };
 } // namespace wgr

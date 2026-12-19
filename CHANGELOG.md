@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.53 — More responsive movement with uneven frame timing
+
+- Accept pointer and window movement up to 5 ms early while keeping the 30 ms schedule. This avoids waiting another camera frame when updates arrive slightly early.
+
 ## 0.0.52 — Faster fist-turn stop
 
 - Reduce the fist-turn hold from 150 ms to 100 ms for both pointer control and window dragging. Activation and grab still take 100 ms, and release takes 60 ms.
