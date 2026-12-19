@@ -21,6 +21,32 @@ Pointer and window movement follow a 30 ms schedule. WGR accepts a movement samp
 
 A focused tiled window is temporarily made floating on grab. Release or cancellation attempts to return it to tiling. An already floating window remains floating. Applied movement is not undone. This is not a native mouse-button drag; no button press or cursor icon change is injected.
 
+## Gesture states
+
+Start at **Disarmed**. Follow the arrows to see why opening your hand after a grab lets you keep moving the pointer, while turning your fist stops control.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Disarmed
+    Disarmed --> Pointer : Open palm for 100 ms
+    Pointer --> Grabbing : Closed fist for 100 ms
+    Grabbing --> Pointer : Relax fist for 60 ms
+    Pointer --> Disarmed : Turn for 100 ms or lose tracking
+    Grabbing --> Disarmed : Turn for 100 ms or lose tracking
+```
+
+In [`GestureEngine::observe()`](../include/wgr/gestures.hpp), two flags tell you which state the engine is in. Both **Pointer** and **Grabbing** keep control armed.
+
+| State | `armed_` | `grabbing_` | Function to read |
+|---|---|---|---|
+| Disarmed | `false` | `false` | `update_activation()` waits for an open palm. |
+| Pointer | `true` | `false` | `update_pointer()` sends a pointer update or starts a grab. |
+| Grabbing | `true` | `true` | `update_grab()` updates the grab or releases it. |
+
+While armed, `observe()` checks `handle_turn()` before updating the pointer or grab. A sideways fist pauses motion immediately. Hold the back of your fist toward the camera for 100 ms to disarm. Turn it back sooner to resume the same grab.
+
+An observation with no hand cancels the grab immediately. If observations stop arriving, `tick()` cancels the grab once the gap exceeds 200 ms.
+
 ## How recognition works
 
 MediaPipe provides 21 points for each hand. For each frame, `classify()` in [src/pose.cpp](../src/pose.cpp) uses 3D world landmarks when available. Otherwise it corrects image landmarks for the camera aspect ratio. It examines the four non-thumb fingers using the angle at the middle joint and the ratio of fingertip reach to finger-base reach from the wrist.

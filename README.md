@@ -121,7 +121,7 @@ OpenCV is no longer a project dependency. SDL3 handles camera capture, pixel for
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Gesture specification](docs/GESTURES.md)
+- [Gesture specification](docs/GESTURES.md) and [state diagram](docs/GESTURES.md#gesture-states)
 - [Compatibility](docs/COMPATIBILITY.md)
 - [Requirements](docs/REQUIREMENTS.md)
 - [Roadmap](ROADMAP.md)

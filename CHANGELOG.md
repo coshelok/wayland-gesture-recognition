@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.56 — Gesture state diagram
+
+- Map the three gesture states to the flags and functions in `GestureEngine`. Explain how release, a brief turn and tracking loss affect an active grab.
+
 ## 0.0.55 — Gesture event delivery
 
 - Connect the gesture handler once when creating `GestureEngine`. The camera loop and gesture helpers no longer pass it through every call.
