@@ -34,7 +34,18 @@ If you already cloned the repository, run the commands from its root and skip th
 
 The bootstrap extracts a pinned native MediaPipe library from the official Linux wheel, checks its SHA-256, downloads matching C API headers and the official model bundle. Python, pip, Bazel and ONNX are not needed at runtime or for this bootstrap. The prebuilt SDK targets Linux x86_64 with glibc 2.28+; system shared library dependencies may still be required.
 
-By default WGR selects the native camera mode with the most pixels, preferring the closest rate to 30 FPS (or `--fps`) at that resolution. If the camera lists no modes, SDL selects a native format. WGR converts the full frame to RGB24 at the captured dimensions without cropping or resizing. Resizing the preview only changes its display size. Explicit `--width` or `--height` overrides native mode and lets SDL scale the output. An omitted dimension in this mode defaults to 1280 wide or 720 high. Real processed FPS depends on camera, inference and preview speed. The resizable preview shows only camera and skeleton. Use `--width 640 --height 480` for lower capture cost, or `--width 1920 --height 1080` to request Full HD. Camera resolution does not necessarily change physical field of view. Actual RGB frame dimensions are reported at startup. Use `--stats` for terminal diagnostics and `--list-cameras` to enumerate devices. One hand is tracked by default; use `--hands 2` for two. Use `--camera-only` to skip inference, `--headless --stats --frames 300` to diagnose capture and inference without a window, or `--model PATH` for a custom compatible task bundle. Preview mirroring does not alter the raw landmarks used for pose recognition; `--no-mirror` also reverses the default horizontal desktop-motion convention. Press Q or Escape to exit the preview.
+### Camera and preview
+
+Live recognition needs a webcam accessible to SDL3. WGR selects the native mode with the most pixels, then the frame rate closest to `--fps` (30 by default). If no modes are listed, SDL chooses the format. WGR reports the RGB dimensions at startup. Resizing the preview leaves the captured frame unchanged. Press Q or Escape to exit.
+
+| Option | Effect |
+|---|---|
+| `--list-cameras` | Show available devices and their indices. |
+| `--width 640 --height 480` | Request scaled output instead of native capture. An omitted width defaults to 1280 and an omitted height to 720. Resolution alone may not change the field of view. |
+| `--hands 2` | Track up to two hands. Desktop control requires a single hand. |
+| `--camera-only` | Skip inference to measure camera performance. |
+| `--headless --stats --frames 300` | Measure 300 frames without a preview window. |
+| `--model PATH` | Use a compatible local MediaPipe task bundle. |
 
 ### Keep the camera frame rate steady in low light
 
@@ -75,7 +86,9 @@ To see how a fist moves a window without using a webcam, run the [gesture-to-win
 ./build/wgr --headless --gesture-updates
 ```
 
-Face an open palm toward the camera for 100 ms to arm. This sets the reference orientation for either hand. Close the same hand into a fist for 100 ms to grab. Move the fist to drag and open your hand for 60 ms to release. To stop, turn the closed fist so the back of your hand faces the camera. Movement pauses during the turn. Hold the reversed fist for 100 ms to disarm, then show your open palm to the camera to enable control again. Loss of tracking, a gap over 200 ms, or multiple hands disarms the engine. A single control hand is supported. Without `--window-control`, gesture events cannot move the desktop. Logging is enabled by `--gestures` or `--gesture-updates` (and automatically in window-control mode). Coordinates are normalized and unmirrored. Thresholds are preliminary and need camera testing. The gesture classifier prefers MediaPipe world landmarks and falls back to aspect-corrected image geometry.
+Use `--gestures` to log state changes or `--gesture-updates` to include movement. Both commands above leave desktop input disabled. See the [gesture guide](docs/GESTURES.md) for hold times, tracking loss and example logs.
+
+To run just the gesture tests without SDL or MediaPipe, use the following commands.
 
 ```sh
 c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp src/pose.cpp -o /tmp/wgr-gesture-test
@@ -88,9 +101,20 @@ c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp src/pose.cpp -o /tmp/wgr-gesture
 ./build/wgr --window-control
 ```
 
-WGR schedules cursor and window moves 30 ms apart. It accepts a camera sample up to 5 ms early so a small variation in frame timing does not delay motion by a whole frame. The camera rate and gesture hold times stay the same.
+Run this as the logged-in user in a [compatible Hyprland session](docs/COMPATIBILITY.md#hyprland-requirements). This mode disables the preview to keep focus on the desktop and logs gesture changes automatically.
 
-To diagnose slow dragging, run `./build/wgr --window-control --stats`. Compare a stationary fist with a moving fist. `Mean detection` measures each detector call, including image preparation. `Control/frame` measures the time spent handling desktop events, including waits for Hyprland, averaged over all processed frames in that interval. At 30 FPS the entire frame has about 33.3 ms.
+1. Focus a window outside fullscreen mode. Show an open palm for 100 ms to arm.
+2. Steer the cursor inside the window and close your fist for 100 ms. A tiled window temporarily becomes floating.
+3. Move your fist to drag. Open your hand for 60 ms to release. WGR tries to restore the previous window mode. Hyprland chooses the tile position.
+4. Turn the back of your closed fist toward the camera for 100 ms to stop control. Press Ctrl+C to exit. Abrupt termination can prevent restoration.
+
+Cancellation stops further movement. It leaves the window at its new position if it stays floating. An IPC error stops the drag until the next grab. See [Compatibility](docs/COMPATIBILITY.md) for permissions, focus settings and troubleshooting.
+
+Movement is relative and horizontally mirrored by default. Use `--no-mirror` to reverse the horizontal direction and unmirror the preview. Use `--gain 3200` to double the default sensitivity of 1600 logical pixels per camera frame width on both axes. WGR limits each step and schedules moves 30 ms apart with a 5 ms early tolerance.
+
+### Diagnose slow dragging
+
+Run `./build/wgr --window-control --stats`. Compare a stationary fist with a moving fist. `Mean detection` measures each detector call, including image preparation. `Control/frame` measures the time spent handling desktop events, including waits for Hyprland, averaged over all processed frames in that interval. At 30 FPS the entire frame has about 33.3 ms.
 
 If FPS stays low after release, run `./build/wgr --camera-only --headless --stats --frames 150` under the same lighting. Compare the lines after the first second.
 
@@ -98,10 +122,6 @@ If FPS stays low after release, run `./build/wgr --camera-only --headless --stat
 - `Wait/frame` averages the time WGR sleeps between unsuccessful polls per processed frame. A long wait with few skips means WGR often has to wait for the next image.
 - `Read/frame` averages the time for a successful camera read, including RGB conversion when needed.
 - `Skipped (total)` counts older frames WGR discarded because SDL already had newer ones. It excludes conversion failures and frames lost before WGR could read them.
-
-This opt-in mode runs without a preview to avoid stealing focus. Focus a non-fullscreen window. Show your open palm to the camera to arm, steer the cursor over the window and close your fist to drag. Open your hand to release. Free cursor motion uses the native Wayland virtual pointer protocol; Hyprland decides window focus according to its configuration. During a grab, cursor and window move together through IPC; this is not a native button drag and does not change the cursor icon. Set Hyprland `input:follow_mouse` to `1` if you want focus to follow the cursor. WGR does not change compositor settings. Turning the back of the closed fist toward the camera or losing tracking cancels movement. Ctrl+C exits; graceful signal-driven cancellation and restoration after abrupt termination are not guaranteed yet. No root or external shell commands are needed for desktop control; Wayland virtual pointer and compositor IPC must be available to the session user. The vendored protocol XML is from swaywm/wlr-protocols (MIT). Closing your fist over a focused tiled window makes it floating before the drag starts. Release or cancellation attempts to return it to tiling. Windows that were already floating keep their original mode. Hyprland chooses the new tile position. The backend checks focus and window identity, stops on IPC error and does not automatically reacquire until the next grab. Use `--gain 3200` for twice the default pointer and window sensitivity (1600 logical pixels per camera frame width on both axes, before per-update limits). Movement is relative and horizontally mirrored by default; `--no-mirror` reverses that convention. Already applied movement is not undone on cancellation.
-
-Uses Hyprland's Unix socket and attempts Lua dispatch with explicit legacy-dispatch fallback. If IPC reports permission denied, run as the logged-in user and check `hyprctl version`, `hyprctl cursorpos` and socket permissions. Do not chmod the socket or run the application as root. Actual compositor compatibility and responsiveness remain to be tested. No KDE, GNOME or Sway backend yet.
 
 ### Lightweight build
 
@@ -125,11 +145,10 @@ OpenCV is no longer a project dependency. SDL3 handles camera capture, pixel for
 - [Architecture](docs/ARCHITECTURE.md)
 - [Gesture specification](docs/GESTURES.md) and [state diagram](docs/GESTURES.md#gesture-states)
 - [Compatibility](docs/COMPATIBILITY.md)
-- [Requirements](docs/REQUIREMENTS.md)
-- [Roadmap](ROADMAP.md)
+- [Roadmap and validation targets](ROADMAP.md)
 - [Contributing](CONTRIBUTING.md)
 - [Model assets](models/README.md)
 
 ## License
 
-Project licensing is pending final review. MediaPipe is Apache-2.0; upstream assets are downloaded separately.
+Project licensing is pending final review. The vendored virtual pointer protocol XML comes from swaywm/wlr-protocols (MIT). MediaPipe is Apache-2.0; upstream assets are downloaded separately.

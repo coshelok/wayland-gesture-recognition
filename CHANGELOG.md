@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.76 — Setup and validation guide
+
+- Group camera options and window controls in the README. Keep validation goals in the roadmap and version history in the changelog, removing the separate requirements page.
+
 ## 0.0.75 — Test registration
 
 - Share the CMake setup for the seven C++ test programs. Keep the existing executable names, test commands and IPC timeout.
