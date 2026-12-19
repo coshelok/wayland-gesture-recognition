@@ -75,6 +75,8 @@ Only one control hand is supported. Two hands can be displayed with `--hands 2` 
 
 ## Testing
 
+Start with `sample()` in [tests/gestures.cpp](../tests/gestures.cpp). It builds a hand from 21 points without a camera. `test_pose_geometry()` checks individual shapes, including the old three-finger pinch. `test_controls()` feeds a sequence of timed poses to the gesture engine.
+
 ```sh
 c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp src/pose.cpp -o /tmp/wgr-gesture-test
 /tmp/wgr-gesture-test

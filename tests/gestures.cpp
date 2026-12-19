@@ -14,18 +14,22 @@ void require(bool ok, const char* message) {
     }
 }
 
-Hand sample(int type) {
+enum class HandShape { open_palm, fist, three_finger_pinch };
+
+Hand sample(HandShape shape) {
     Hand hand;
     hand.landmarks[0] = {0.5f, 0.8f, 0};
+    // A curled fingertip sits close to its base at y = 0.5.
+    const float tip_y = shape == HandShape::fist ? 0.48f : 0.2f;
     for (int index = 5; index <= 17; index += 4) {
-        float x = 0.35f + (index - 5) / 40.0f;
+        const float x = 0.35f + (index - 5) / 40.0f;
         hand.landmarks[index] = {x, 0.5f, 0};
         hand.landmarks[index + 1] = {x, 0.4f, 0};
         hand.landmarks[index + 2] = {x, 0.3f, 0};
-        hand.landmarks[index + 3] = {x, type == 2 ? 0.48f : 0.2f, 0};
+        hand.landmarks[index + 3] = {x, tip_y, 0};
     }
     hand.landmarks[4] = Point3{0.12f, 0.45f, 0};
-    if (type == 1) {
+    if (shape == HandShape::three_finger_pinch) {
         for (int index : {4, 8, 12}) {
             hand.landmarks[index] = {0.5f, 0.2f, 0};
         }
@@ -207,10 +211,10 @@ void test_hand_change(Hand open, Hand fist) {
 }
 
 void test_pose_geometry(const Hand& open, const Hand& fist) {
-    const auto tripod = sample(1);
+    const Pose pinch = classify(sample(HandShape::three_finger_pinch), 1);
     require(classify(open, 1).open, "open geometry");
     require(classify(fist, 1).fist, "fist geometry");
-    require(!classify(tripod, 1).fist && !classify(tripod, 1).holding, "old grab ignored");
+    require(pinch.valid && !pinch.fist && !pinch.holding, "a three-finger pinch cannot grab or hold");
     require(!classify(Hand{}, 1).valid, "invalid geometry");
 
     auto relaxed = fist;
@@ -244,8 +248,8 @@ void test_pose_geometry(const Hand& open, const Hand& fist) {
 }
 
 int main() {
-    const auto open = sample(0);
-    const auto fist = sample(2);
+    const Hand open = sample(HandShape::open_palm);
+    const Hand fist = sample(HandShape::fist);
     test_pose_geometry(open, fist);
     test_grab_timeout(open, fist);
     test_hand_change(open, fist);

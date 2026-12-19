@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.65 — Named hand shapes in gesture tests
+
+- Use named examples of an open palm, a fist and the old three-finger pinch so each test shows which hand shape it exercises.
+
 ## 0.0.64 — Incremental version updates
 
 - Limit the version macro to `src/settings.cpp` so changing the version alone recompiles one source file per build and relinks WGR.
