@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.54 — Camera loop readability
+
+- Separate camera setup from the frame loop. Give event handling, frame waits, recognition, gesture delivery and preview drawing their own functions.
+- Update the reading guide and include `src/pose.cpp` in the standalone gesture test command.
+
 ## 0.0.53 — More responsive movement with uneven frame timing
 
 - Accept pointer and window movement up to 5 ms early while keeping the 30 ms schedule. This avoids waiting another camera frame when updates arrive slightly early.

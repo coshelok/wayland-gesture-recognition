@@ -82,10 +82,151 @@ std::int64_t elapsed_ms(Clock::time_point start, Clock::time_point end = Clock::
     return std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
 }
 
-// In camera-only mode the detector is null and frames skip hand recognition.
+// One loop owns the state shared between successive frames.
+class CameraLoop {
+public:
+    CameraLoop(const wgr::Settings& settings, wgr::Camera& camera, wgr::HandLandmarker* detector,
+               wgr::WindowBackend* backend)
+        : settings_(settings), camera_(camera), detector_(detector), backend_(backend),
+          tracking_rate_(settings.adaptive) {}
+
+    void run() {
+        const auto emit_gesture = [this](const wgr::GestureEvent& event) {
+            handle_gesture(event);
+        };
+
+        while (poll_events(emit_gesture)) {
+            const auto read_start = Clock::now();
+            const auto frame = camera_.read();
+            if (!frame.pixels) {
+                gestures_.tick(elapsed_ms(start_), emit_gesture);
+                wait_for_frame();
+                continue;
+            }
+
+            last_frame_ = Clock::now();
+            const float aspect = static_cast<float>(frame.width) / frame.height;
+            if (stats_.total_frames() == 0) {
+                setup_first_frame(frame, aspect);
+            }
+
+            recognize_hands(frame, aspect, emit_gesture);
+#if WGR_PREVIEW
+            draw_preview(frame);
+#endif
+
+            stats_.record_frame(last_frame_ - read_start);
+            const auto now = Clock::now();
+            if (settings_.stats) {
+                stats_.print_if_due(std::cout, now, hands_.size(), camera_.conversion_drops(),
+                                    camera_.skipped_frames(), settings_.window_control);
+            }
+            if (settings_.frame_limit > 0 && stats_.total_frames() >= settings_.frame_limit) {
+                gestures_.cancel(elapsed_ms(start_), emit_gesture);
+                stats_.print_summary(std::cout, now);
+                return;
+            }
+        }
+    }
+
+private:
+    bool poll_events(const auto& emit_gesture) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (quit_requested(event)) {
+                gestures_.cancel(elapsed_ms(start_), emit_gesture);
+                return false;
+            }
+            if (event.type == SDL_EVENT_CAMERA_DEVICE_REMOVED && event.cdevice.which == camera_.id()) {
+                gestures_.cancel(elapsed_ms(start_), emit_gesture);
+                throw std::runtime_error("Camera disconnected");
+            }
+        }
+        if (camera_.permission() < 0) {
+            gestures_.cancel(elapsed_ms(start_), emit_gesture);
+            throw std::runtime_error("Camera access denied");
+        }
+        return true;
+    }
+
+    void wait_for_frame() {
+        if (Clock::now() - last_frame_ > std::chrono::seconds(10)) {
+            throw std::runtime_error(
+                "No usable camera frames for 10 seconds. Check camera access and format.");
+        }
+        const auto wait_start = Clock::now();
+        SDL_Delay(3);
+        stats_.record_wait(Clock::now() - wait_start);
+    }
+
+    void setup_first_frame(const wgr::RgbFrame& frame, float aspect) {
+        print_camera_format(camera_, frame);
+        if (backend_) {
+            window_controller_ = std::make_unique<wgr::WindowControl>(
+                *backend_, settings_.gain, settings_.mirror, settings_.smooth, aspect);
+        }
+    }
+
+    void recognize_hands(const wgr::RgbFrame& frame, float aspect, const auto& emit_gesture) {
+        // MediaPipe requires a strictly increasing timestamp, even within one millisecond.
+        timestamp_ = std::max(timestamp_ + 1, elapsed_ms(start_, last_frame_));
+        if (!detector_ || !tracking_rate_.due(timestamp_)) {
+            return;
+        }
+
+        const auto inference_start = Clock::now();
+        hands_ = detector_->detect(frame, timestamp_);
+        stats_.record_inference(Clock::now() - inference_start);
+        tracking_rate_.observed(timestamp_, !hands_.empty());
+
+        // Classify raw landmarks before smoothing them for the preview.
+        gestures_.observe(hands_, aspect, timestamp_, emit_gesture);
+        if (settings_.smooth && !settings_.headless) {
+            preview_filter_.update(hands_, timestamp_);
+        }
+    }
+
+    void handle_gesture(const wgr::GestureEvent& event) {
+        if (window_controller_) {
+            const auto control_start = Clock::now();
+            window_controller_->on_event(event);
+            stats_.record_control(Clock::now() - control_start);
+        }
+        log_gesture(event, settings_);
+    }
+
+#if WGR_PREVIEW
+    void draw_preview(const wgr::RgbFrame& frame) {
+        if (settings_.headless) {
+            return;
+        }
+        if (!preview_) {
+            preview_ = std::make_unique<wgr::Preview>(frame.width, frame.height);
+        }
+        preview_->draw(frame, hands_, settings_.mirror);
+    }
+#endif
+
+    const wgr::Settings& settings_;
+    wgr::Camera& camera_;
+    wgr::HandLandmarker* detector_; // Null in camera-only mode.
+    wgr::WindowBackend* backend_;   // Null unless window control is enabled.
+    std::unique_ptr<wgr::WindowControl> window_controller_;
+#if WGR_PREVIEW
+    std::unique_ptr<wgr::Preview> preview_;
+#endif
+    const Clock::time_point start_ = Clock::now();
+    Clock::time_point last_frame_ = start_;
+    std::int64_t timestamp_ = -1;
+    wgr::FrameStats stats_{start_};
+    wgr::TrackingRate tracking_rate_;
+    wgr::LandmarkFilter preview_filter_;
+    wgr::GestureEngine gestures_;
+    std::vector<wgr::Hand> hands_;
+};
+
 void run_camera(const wgr::Settings& settings, wgr::HandLandmarker* detector) {
     auto backend = settings.window_control ? wgr::make_hyprland_backend() : nullptr;
-    std::unique_ptr<wgr::WindowControl> window_controller;
     if (backend) {
         std::cout
             << "Window control enabled (Hyprland). Show your palm to the camera to arm. "
@@ -99,105 +240,9 @@ void run_camera(const wgr::Settings& settings, wgr::HandLandmarker* detector) {
     if (settings.fixed_fps) {
         fixed_fps.enable(camera.id());
     }
-#if WGR_PREVIEW
-    std::unique_ptr<wgr::Preview> preview;
-#endif
-    const auto start = Clock::now();
-    wgr::FrameStats stats(start);
-    auto last_frame = start;
-    std::int64_t last_timestamp = -1;
-    wgr::TrackingRate tracking_rate(settings.adaptive);
-    wgr::LandmarkFilter preview_filter;
-    wgr::GestureEngine gestures;
-    std::vector<wgr::Hand> hands;
-    bool frame_format_known = false;
 
-    const auto emit_gesture = [&window_controller, &settings, &stats](const wgr::GestureEvent& event) {
-        if (window_controller) {
-            const auto control_start = Clock::now();
-            window_controller->on_event(event);
-            stats.record_control(Clock::now() - control_start);
-        }
-        log_gesture(event, settings);
-    };
-
-    for (;;) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (quit_requested(event)) {
-                gestures.cancel(elapsed_ms(start), emit_gesture);
-                return;
-            }
-            if (event.type == SDL_EVENT_CAMERA_DEVICE_REMOVED && event.cdevice.which == camera.id()) {
-                gestures.cancel(elapsed_ms(start), emit_gesture);
-                throw std::runtime_error("Camera disconnected");
-            }
-        }
-        if (camera.permission() < 0) {
-            gestures.cancel(elapsed_ms(start), emit_gesture);
-            throw std::runtime_error("Camera access denied");
-        }
-        const auto read_start = Clock::now();
-        const auto frame = camera.read();
-        if (!frame.pixels) {
-            gestures.tick(elapsed_ms(start), emit_gesture);
-            if (Clock::now() - last_frame > std::chrono::seconds(10)) {
-                throw std::runtime_error(
-                    "No usable camera frames for 10 seconds. Check camera access and format.");
-            }
-            const auto wait_start = Clock::now();
-            SDL_Delay(3);
-            stats.record_wait(Clock::now() - wait_start);
-            continue;
-        }
-
-        const auto frame_time = Clock::now();
-        last_frame = frame_time;
-        const float aspect = static_cast<float>(frame.width) / frame.height;
-        if (!frame_format_known) {
-            print_camera_format(camera, frame);
-            if (backend) {
-                window_controller = std::make_unique<wgr::WindowControl>(
-                    *backend, settings.gain, settings.mirror, settings.smooth, aspect);
-            }
-            frame_format_known = true;
-        }
-
-        // MediaPipe requires a strictly increasing timestamp, even within one millisecond.
-        const auto timestamp = std::max(last_timestamp + 1, elapsed_ms(start, frame_time));
-        last_timestamp = timestamp;
-        if (detector && tracking_rate.due(timestamp)) {
-            const auto inference_start = Clock::now();
-            hands = detector->detect(frame, timestamp);
-            stats.record_inference(Clock::now() - inference_start);
-            tracking_rate.observed(timestamp, !hands.empty());
-            // Classify raw landmarks before smoothing them for the preview.
-            gestures.observe(hands, aspect, timestamp, emit_gesture);
-            if (settings.smooth && !settings.headless) {
-                preview_filter.update(hands, timestamp);
-            }
-        }
-
-#if WGR_PREVIEW
-        if (!settings.headless) {
-            if (!preview) {
-                preview = std::make_unique<wgr::Preview>(frame.width, frame.height);
-            }
-            preview->draw(frame, hands, settings.mirror);
-        }
-#endif
-        stats.record_frame(frame_time - read_start);
-        const auto now = Clock::now();
-        if (settings.stats) {
-            stats.print_if_due(std::cout, now, hands.size(), camera.conversion_drops(),
-                               camera.skipped_frames(), settings.window_control);
-        }
-        if (settings.frame_limit > 0 && stats.total_frames() >= settings.frame_limit) {
-            gestures.cancel(elapsed_ms(start), emit_gesture);
-            stats.print_summary(std::cout, now);
-            return;
-        }
-    }
+    CameraLoop loop(settings, camera, detector, backend.get());
+    loop.run();
 }
 } // namespace
 

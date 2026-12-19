@@ -53,9 +53,17 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 
 Start with `main()` at the bottom of [src/main.cpp](../src/main.cpp). It selects a mode based on the command-line options. The `--camera-only` mode calls `run_camera()` with a null detector. Normal recognition creates a hand detector first. The `--self-test` mode tests the detector on blank frames without opening a camera.
 
-In `run_camera()`, follow the calls to `camera.read()`, `detector->detect()`, `gestures.observe()` and `preview->draw()`. To trace a fist grab, follow these steps.
+`run_camera()` opens the camera, applies the optional fixed FPS setting and starts `CameraLoop::run()`. The loop keeps the gesture timers, previous hand positions and statistics between frames. Follow one pass through `run()` in [src/main.cpp](../src/main.cpp).
 
-1. In `pose.hpp`, `classify()` checks whether all four non-thumb fingers are curled in the current frame.
+1. `poll_events()` checks for a quit request, camera removal or loss of permission. Each of these cancels active gestures before leaving the loop.
+2. `camera_.read()` tries to get an image. If no image is ready, the loop checks for tracking loss and calls `wait_for_frame()` before trying again.
+3. `setup_first_frame()` reports the image dimensions and creates the optional window controller once the aspect ratio is known.
+4. `recognize_hands()` checks whether the detector is due. It passes raw landmarks to `gestures_.observe()`. Each event goes to `handle_gesture()` for desktop control and logging.
+5. In preview mode, `draw_preview()` draws the frame and the latest hand positions. The loop records statistics and checks the frame limit.
+
+To follow a fist grab from detection to desktop movement, start inside `recognize_hands()`.
+
+1. In [src/pose.cpp](../src/pose.cpp), `classify()` checks whether all four non-thumb fingers are curled in the current frame.
 2. In `gestures.hpp`, `GestureEngine::observe()` checks which hand is in view. Once control is armed, `handle_turn()` can pause or stop motion. Otherwise `update_pointer()` starts a grab after 100 ms of a closed fist, and `update_grab()` handles movement and release on subsequent frames.
 3. In `window_control.hpp`, `WindowControl::on_event()` routes free pointer movement to `move_pointer()`. For a grab, `begin_grab()` selects the window, `move_window()` applies each movement and `finish_grab()` asks the backend to restore any temporary change to floating mode.
 

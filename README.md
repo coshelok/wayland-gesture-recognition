@@ -8,7 +8,7 @@ Camera-based, touchless input for Wayland desktops, written in C++.
 
 SDL3 captures a camera frame, MediaPipe finds 21 landmarks per hand, and WGR turns those positions into gesture events. By default the application only displays the camera and skeleton. Desktop control is experimental and must be explicitly enabled.
 
-New to the code? Start with the [architecture and source-file guide](docs/ARCHITECTURE.md).
+New to the code? The [reading guide](docs/ARCHITECTURE.md#reading-the-code-for-the-first-time) follows one camera frame through `CameraLoop::run()` and traces a fist grab to the desktop.
 
 ## Build and run (Linux x86_64)
 
@@ -76,7 +76,7 @@ c++ -std=c++23 -O2 -Iinclude tests/tracking.cpp -o /tmp/wgr-tracking-test
 Face an open palm toward the camera for 100 ms to arm. This sets the reference orientation for either hand. Close the same hand into a fist for 100 ms to grab. Move the fist to drag and open your hand for 60 ms to release. To stop, turn the closed fist so the back of your hand faces the camera. Movement pauses during the turn. Hold the reversed fist for 100 ms to disarm, then show your open palm to the camera to enable control again. Loss of tracking, a gap over 200 ms, or multiple hands disarms the engine. A single control hand is supported. Without `--window-control`, gesture events cannot move the desktop. Logging is enabled by `--gestures` or `--gesture-updates` (and automatically in window-control mode). Coordinates are normalized and unmirrored. Thresholds are preliminary and need camera testing. The gesture classifier prefers MediaPipe world landmarks and falls back to aspect-corrected image geometry.
 
 ```sh
-c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp -o /tmp/wgr-gesture-test
+c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp src/pose.cpp -o /tmp/wgr-gesture-test
 /tmp/wgr-gesture-test
 ```
 
