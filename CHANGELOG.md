@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.79 — Window operations and Hyprland replies
+
+- Separate the window backend interface from gesture handling. Declare Hyprland requests and replies together so their implementations no longer depend on hand tracking.
+
 ## 0.0.78 — Camera settings in one header
 
 - Group `--fixed-fps` with the other camera options. Declare `FixedFps` alongside `Camera` in `camera.hpp` and keep Linux device operations in `fixed_fps.cpp`.

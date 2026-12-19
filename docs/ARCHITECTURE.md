@@ -40,10 +40,11 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 | [tracking.hpp](../include/wgr/tracking.hpp) | `TrackingRate` schedules detector runs. `LandmarkFilter` matches hands across frames and smooths image landmarks for the preview. |
 | [src/pose.cpp](../src/pose.cpp), [pose.hpp](../include/wgr/pose.hpp) | Reads the landmarks of one hand in one frame to determine finger positions, palm orientation and pointer coordinates. |
 | [gestures.hpp](../include/wgr/gestures.hpp) | Tracks poses across frames, checks hold times and emits gesture events. |
-| [window_control.hpp](../include/wgr/window_control.hpp) | Translate gesture events into pointer and window movement; define the backend interface. |
+| [window_control.hpp](../include/wgr/window_control.hpp) | Translate gesture events into pointer and window movement. |
+| [window_backend.hpp](../include/wgr/window_backend.hpp) | Define the window identity and the desktop operations shared by Hyprland and the test backend. |
 | [src/hyprland.cpp](../src/hyprland.cpp) | Check window identity and move or float windows. |
-| [src/hyprland_ipc.cpp](../src/hyprland_ipc.cpp), [hyprland_ipc.hpp](../include/wgr/hyprland_ipc.hpp) | Send commands and read replies over the Unix socket. |
-| [src/hyprland_reply.cpp](../src/hyprland_reply.cpp), [hyprland_reply.hpp](../include/wgr/hyprland_reply.hpp) | Parse and validate window records and cursor coordinates from Hyprland replies. |
+| [src/hyprland_ipc.cpp](../src/hyprland_ipc.cpp), [hyprland_ipc.hpp](../include/wgr/hyprland_ipc.hpp) | Declare the request and reply functions in the header. Send commands and read replies over the Unix socket in the source file. |
+| [src/hyprland_reply.cpp](../src/hyprland_reply.cpp) | Parse and validate window records and cursor coordinates from Hyprland replies. |
 | [src/virtual_pointer.cpp](../src/virtual_pointer.cpp), [virtual_pointer.hpp](../include/wgr/virtual_pointer.hpp) | Move the real cursor using the Wayland virtual pointer protocol. |
 | [src/preview.cpp](../src/preview.cpp), [preview.hpp](../include/wgr/preview.hpp) | Draw the camera image and hand skeleton in an optional SDL3 window. |
 | [tests/](../tests/) | Independent tests for frame statistics, tracking, gestures, window-control logic, Unix socket exchange and Hyprland reply parsing. |

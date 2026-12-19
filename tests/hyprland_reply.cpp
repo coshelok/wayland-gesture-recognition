@@ -1,4 +1,4 @@
-#include <wgr/hyprland_reply.hpp>
+#include <wgr/hyprland_ipc.hpp>
 #include <unistd.h>
 #include <iostream>
 #include <stdexcept>

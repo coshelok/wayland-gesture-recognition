@@ -1,6 +1,6 @@
 #pragma once
 
-#include <wgr/window_control.hpp>
+#include <wgr/window_backend.hpp>
 #include <optional>
 
 // Record desktop actions in memory so tests never move a real window.
