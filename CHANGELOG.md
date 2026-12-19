@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.78 — Camera settings in one header
+
+- Group `--fixed-fps` with the other camera options. Declare `FixedFps` alongside `Camera` in `camera.hpp` and keep Linux device operations in `fixed_fps.cpp`.
+
 ## 0.0.77 — Camera status in the capture loop
 
 - Let `Camera` report the negotiated format and actual RGB dimensions. The event loop now asks directly whether camera access was denied.

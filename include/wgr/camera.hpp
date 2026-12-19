@@ -12,6 +12,7 @@ struct CameraConfig {
     int width = 0;
     int height = 0;
     int fps = 30;
+    bool fixed_fps = false;
 };
 
 // SDL must be initialized with SDL_INIT_CAMERA before constructing this class.
@@ -46,5 +47,20 @@ private:
     std::uint64_t skipped_frames_ = 0;
     Uint64 next_warning_ms_ = 0;
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgb_{nullptr, &SDL_DestroySurface};
+};
+
+// Keep the camera's original dynamic frame rate setting for this capture session.
+class FixedFps {
+public:
+    FixedFps() = default;
+    ~FixedFps();
+    FixedFps(const FixedFps&) = delete;
+    FixedFps& operator=(const FixedFps&) = delete;
+
+    void enable(SDL_CameraID camera);
+
+private:
+    int fd_ = -1;
+    bool restore_ = false;
 };
 } // namespace wgr

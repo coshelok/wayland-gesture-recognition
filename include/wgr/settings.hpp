@@ -7,7 +7,6 @@ namespace wgr {
 
 struct Settings {
     CameraConfig camera;
-    bool fixed_fps = false;
     int frame_limit = 0;
     bool camera_only = false;
     bool headless = !WGR_PREVIEW;

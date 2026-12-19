@@ -34,7 +34,7 @@ The `src/` directory contains C++ implementations. The `include/wgr/` directory 
 | [frame_stats.hpp](../include/wgr/frame_stats.hpp) | Counts processed frames and detector runs separately. Prints interval statistics for `--stats` and a summary when `--frames` is reached. |
 | [src/settings.cpp](../src/settings.cpp), [settings.hpp](../include/wgr/settings.hpp) | Parse command-line options and store application settings. |
 | [src/camera.cpp](../src/camera.cpp), [camera.hpp](../include/wgr/camera.hpp) | Select and open a webcam, discard stale frames and convert images to RGB24. |
-| [src/fixed_fps.cpp](../src/fixed_fps.cpp), [fixed_fps.hpp](../include/wgr/fixed_fps.hpp) | Temporarily disable exposure-driven frame rate changes when requested. |
+| [src/fixed_fps.cpp](../src/fixed_fps.cpp) | Implements `FixedFps` from `camera.hpp`. It temporarily disables exposure-driven frame rate changes when requested. |
 | [frame.hpp](../include/wgr/frame.hpp) | Shared image and point data types. |
 | [src/hand_landmarker.cpp](../src/hand_landmarker.cpp), [hand_landmarker.hpp](../include/wgr/hand_landmarker.hpp) | Wrap the native MediaPipe C API and return hand landmarks. |
 | [tracking.hpp](../include/wgr/tracking.hpp) | `TrackingRate` schedules detector runs. `LandmarkFilter` matches hands across frames and smooths image landmarks for the preview. |

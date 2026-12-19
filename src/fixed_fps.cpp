@@ -1,4 +1,4 @@
-#include <wgr/fixed_fps.hpp>
+#include <wgr/camera.hpp>
 #include <fcntl.h>
 #include <linux/videodev2.h>
 #include <sys/ioctl.h>

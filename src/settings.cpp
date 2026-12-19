@@ -85,7 +85,7 @@ Settings parse_arguments(int argc, char** argv) {
         } else if (option == "--fps") {
             settings.camera.fps = next_number(argc, argv, i, 1, 240);
         } else if (option == "--fixed-fps") {
-            settings.fixed_fps = true;
+            settings.camera.fixed_fps = true;
         } else if (option == "--gain") {
             settings.gain = next_number(argc, argv, i, 100, 10000);
         } else if (option == "--frames") {
