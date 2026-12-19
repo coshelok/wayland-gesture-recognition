@@ -1,3 +1,4 @@
+#include "fake_window.hpp"
 #include <wgr/window_control.hpp>
 #include <cstdlib>
 #include <iostream>
@@ -10,39 +11,8 @@ void require(bool condition, const char* message) {
     }
 }
 
-struct Fake : WindowBackend {
-    std::optional<WindowTarget> current = WindowTarget{"0x123", 123};
-    int finishes = 0;
-
-    void finish_grab() noexcept override { ++finishes; }
-
-    int move_calls = 0;
-    int window_x = 0;
-    int window_y = 0;
-    int cursor_x = 0;
-    int cursor_y = 0;
-
-    bool pointer(int dx, int dy) override {
-        cursor_x += dx;
-        cursor_y += dy;
-        return true;
-    }
-
-    std::optional<WindowTarget> focused_floating() override { return current; }
-
-    bool move(const WindowTarget& target, int dx, int dy) override {
-        if (current != std::optional<WindowTarget>{target}) {
-            return false;
-        }
-        ++move_calls;
-        window_x += dx;
-        window_y += dy;
-        return true;
-    }
-};
-
 void test_grab_without_window() {
-    Fake backend;
+    FakeWindow backend;
     backend.current.reset();
     WindowControl control(backend, 1000, false, false);
     control.on_event({Gesture::arm, Phase::end, 0});
@@ -64,7 +34,7 @@ void test_grab_without_window() {
 }
 
 void test_large_movement() {
-    Fake backend;
+    FakeWindow backend;
     WindowControl control(backend, 1000, false, false);
     control.on_event({Gesture::arm, Phase::end, 0});
     control.on_event({Gesture::pointer, Phase::update, 10, 0.2f, 0.2f});
@@ -85,7 +55,7 @@ void test_large_movement() {
 }
 
 void test_uneven_frames() {
-    Fake backend;
+    FakeWindow backend;
     WindowControl control(backend, 1000, false, false);
     control.on_event({Gesture::arm, Phase::end, 0});
 
@@ -115,7 +85,7 @@ int main() {
     test_grab_without_window();
     test_large_movement();
     test_uneven_frames();
-    Fake backend;
+    FakeWindow backend;
     WindowControl control(backend, 1000, true, false);
     auto grab = [&](Phase phase, int time_ms, float offset_x = 0, float offset_y = 0) {
         control.on_event({Gesture::grab, phase, time_ms, 0, 0, offset_x, offset_y});
@@ -159,7 +129,7 @@ int main() {
     grab(Phase::begin, 650);
     control.on_event({Gesture::disarm, Phase::cancel, 680});
     require(backend.finishes == 4, "disarm during grab finishes once");
-    Fake filtered;
+    FakeWindow filtered;
     WindowControl motion(filtered, 1000, false);
     motion.on_event({Gesture::arm, Phase::end, 0});
     motion.on_event({Gesture::pointer, Phase::update, 10, .2f, .2f});
@@ -174,7 +144,7 @@ int main() {
     motion.on_event({Gesture::pointer, Phase::update, 163, .7f, .3f});
     require(filtered.cursor_x == filtered.window_x && filtered.cursor_y == 0,
             "reset after cancellation");
-    Fake wide;
+    FakeWindow wide;
     WindowControl hd(wide, 1600, true, false, 1280.0f / 720);
     hd.on_event({Gesture::arm, Phase::end, 0});
     hd.on_event({Gesture::pointer, Phase::update, 10, 0, 0});

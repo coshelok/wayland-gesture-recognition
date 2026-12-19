@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.70 — From hand landmarks to window movement
+
+- Add a runnable example and regression test that passes timed hand poses through gesture recognition and window control. It checks grabbing, movement, release and cancellation without a camera or desktop session.
+
 ## 0.0.69 — Pointer and drag steps
 
 - Show how hand coordinates turn into pixel steps. Test that large movements finish over several updates without moving twice for the same offset.

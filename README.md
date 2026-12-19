@@ -68,6 +68,8 @@ c++ -std=c++23 -O2 -Iinclude tests/tracking.cpp -o /tmp/wgr-tracking-test
 
 ### Gesture diagnostics
 
+To see how a fist moves a window without using a webcam, run the [gesture-to-window example](docs/GESTURES.md#testing). It uses the real gesture engine and records window movement in memory.
+
 ```sh
 ./build/wgr --gestures
 ./build/wgr --headless --gesture-updates

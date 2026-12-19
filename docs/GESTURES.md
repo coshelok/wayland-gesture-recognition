@@ -77,7 +77,16 @@ Only one control hand is supported. Two hands can be displayed with `--hands 2` 
 
 ## Testing
 
-Start with `sample()` in [tests/gestures.cpp](../tests/gestures.cpp). It builds a hand from 21 points without a camera. `test_pose_geometry()` checks individual shapes, including the old three-finger pinch. `test_controls()` feeds a sequence of timed poses to the gesture engine.
+Start with [tests/gesture_control.cpp](../tests/gesture_control.cpp) to follow one drag from start to finish. [`sample()`](../tests/sample_hand.hpp) supplies 21 landmarks for each hand. The gesture engine sends events to the window controller. [`FakeWindow`](../tests/fake_window.hpp) records the commands in memory. With mirroring and smoothing off, moving the fist by 0.05 frame widths at a gain of 1000 moves the test window 50 pixels to the right.
+
+Run the example with a C++23 compiler. It needs no camera, model or Hyprland session.
+
+```sh
+c++ -std=c++23 -O2 -Iinclude tests/gesture_control.cpp src/pose.cpp -o /tmp/wgr-gesture-control
+/tmp/wgr-gesture-control
+```
+
+In [tests/gestures.cpp](../tests/gestures.cpp), `test_pose_geometry()` checks individual shapes, including the old three-finger pinch. `test_controls()` feeds a sequence of timed poses to the gesture engine.
 
 ```sh
 c++ -std=c++23 -O2 -Iinclude tests/gestures.cpp src/pose.cpp -o /tmp/wgr-gesture-test
