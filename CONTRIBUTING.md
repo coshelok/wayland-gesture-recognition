@@ -20,7 +20,9 @@ Use English for code and documentation. Target C++23. Write for someone who know
 
 ## Versioning
 
-Every commit gets a new version, including documentation-only changes. Increment the patch number in `project(WGR VERSION ...)` in [CMakeLists.txt](CMakeLists.txt) in the same commit. Rebuild and check `./build/wgr --help`. It reads the version supplied by CMake. Link to CMakeLists.txt when referring to the current version in documentation. Use explicit numbers for historical entries.
+Every commit gets a new version, including documentation-only changes. Increment the patch number in `project(WGR VERSION ...)` in [CMakeLists.txt](CMakeLists.txt) in the same commit. Rebuild and check `./build/wgr --help`. Link to CMakeLists.txt when referring to the current version in documentation. Use explicit numbers for historical entries.
+
+CMake passes `WGR_VERSION` only to [src/settings.cpp](src/settings.cpp), where `print_usage()` displays it. When only the version changes, an incremental build recompiles that file and relinks the executable.
 
 ## Pull requests
 

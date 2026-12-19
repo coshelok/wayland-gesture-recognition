@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.64 — Incremental version updates
+
+- Limit the version macro to `src/settings.cpp` so changing the version alone recompiles one source file per build and relinks WGR.
+
 ## 0.0.63 — Finger bend and reach
 
 - Separate the angle and reach calculations in `classify_finger()` and explain how the two measurements determine the finger state.

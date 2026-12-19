@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(WGR VERSION 0.0.63 LANGUAGES C CXX)
+project(WGR VERSION 0.0.64 LANGUAGES C CXX)
 
 option(WGR_PREVIEW "Build the optional SDL preview" ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -41,8 +41,9 @@ target_compile_features(wgr PRIVATE cxx_std_23)
 set_target_properties(wgr PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(wgr PRIVATE include "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(wgr PRIVATE mediapipe_native SDL3::SDL3 PkgConfig::WAYLAND)
+# Only print_usage() needs the version. Keep other object files reusable across releases.
+set_property(SOURCE src/settings.cpp APPEND PROPERTY COMPILE_DEFINITIONS WGR_VERSION="${PROJECT_VERSION}")
 target_compile_definitions(wgr PRIVATE
-    WGR_VERSION="${PROJECT_VERSION}"
     WGR_PREVIEW=$<BOOL:${WGR_PREVIEW}>
     WGR_DEFAULT_MODEL="${CMAKE_CURRENT_SOURCE_DIR}/models/hand_landmarker.task")
 
