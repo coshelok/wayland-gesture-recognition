@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.83 — Starting pointer and window motion
+
+- Initialize the motion filter and update schedule together. Test that the first position after a tracking gap becomes the new pointer origin without a jump.
+
 ## 0.0.82 — Gesture timer resets
 
 - Clear pending holds in one place when control stops or tracking is cancelled. Test that a brief turn interrupts a pending grab without disarming.

@@ -68,6 +68,14 @@ private:
         return true;
     }
 
+    // The pointer starts at the hand position. A drag starts at zero displacement.
+    void start_motion(float x, float y, std::int64_t timestamp_ms) {
+        filtered_x_ = x;
+        filtered_y_ = y;
+        last_sample_ms_ = timestamp_ms;
+        next_move_ms_ = timestamp_ms + move_interval_ms;
+    }
+
     void move_pointer(const GestureEvent& event) {
         if (!std::isfinite(event.x) || !std::isfinite(event.y)) {
             reset_pointer();
@@ -77,13 +85,10 @@ private:
         const float y_in_frame_widths = event.y / frame_aspect_;
         // After a gap, use the first sample as a new origin to avoid a cursor jump.
         if (!has_pointer_reference_ || event.timestamp_ms - last_sample_ms_ > pointer_reset_ms) {
-            filtered_x_ = event.x;
-            pointer_reference_x_ = filtered_x_;
-            filtered_y_ = y_in_frame_widths;
-            pointer_reference_y_ = filtered_y_;
+            start_motion(event.x, y_in_frame_widths, event.timestamp_ms);
+            pointer_reference_x_ = event.x;
+            pointer_reference_y_ = y_in_frame_widths;
             has_pointer_reference_ = true;
-            last_sample_ms_ = event.timestamp_ms;
-            next_move_ms_ = event.timestamp_ms + move_interval_ms;
             return;
         }
         filter_motion(event.x, y_in_frame_widths, event.timestamp_ms);
@@ -112,10 +117,7 @@ private:
         target_ = backend_.focused_floating();
         applied_drag_x_ = 0;
         applied_drag_y_ = 0;
-        filtered_x_ = 0;
-        filtered_y_ = 0;
-        last_sample_ms_ = timestamp_ms;
-        next_move_ms_ = timestamp_ms + move_interval_ms;
+        start_motion(0, 0, timestamp_ms);
         reset_pointer();
     }
 

@@ -67,17 +67,24 @@ void test_uneven_frames() {
     control.on_event({Gesture::pointer, Phase::update, 110, .23f, .20f});
     require(backend.cursor_x == 30, "keep the total pointer displacement");
 
-    control.on_event({Gesture::grab, Phase::begin, 200});
+    // A gap longer than 200 ms starts a fresh movement interval at the new position.
+    control.on_event({Gesture::pointer, Phase::update, 311, .60f, .20f});
+    control.on_event({Gesture::pointer, Phase::update, 335, .61f, .20f});
+    require(backend.cursor_x == 30, "reset after a gap and wait for the next pointer step");
+    control.on_event({Gesture::pointer, Phase::update, 336, .61f, .20f});
+    require(backend.cursor_x == 40, "move relative to the first position after the gap");
+
+    control.on_event({Gesture::grab, Phase::begin, 400});
     auto drag = [&](int time_ms, float offset) {
         control.on_event({Gesture::grab, Phase::update, time_ms, 0, 0, offset, 0});
     };
-    drag(224, .01f);
+    drag(424, .01f);
     require(backend.move_calls == 0, "reject a drag more than 5 ms early");
-    drag(225, .02f);
+    drag(425, .02f);
     require(backend.window_x == 20, "allow a drag up to 5 ms early");
-    drag(250, .03f);
+    drag(450, .03f);
     require(backend.move_calls == 1, "early updates cannot accumulate a timing advantage");
-    drag(255, .04f);
+    drag(455, .04f);
     require(backend.move_calls == 2 && backend.window_x == 40, "apply the latest drag offset");
 }
 
