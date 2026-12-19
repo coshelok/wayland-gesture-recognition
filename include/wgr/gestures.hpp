@@ -46,13 +46,15 @@ constexpr std::string_view gesture_label(const GestureEvent& event) {
 // One control hand only. Multiple hands, invalid geometry and tracking loss
 // disarm instead of accidentally transferring an ongoing gesture.
 class GestureEngine {
+    enum class State { disarmed, pointer, grabbing };
+
 public:
     using EventHandler = std::function<void(const GestureEvent&)>;
 
     // Deliver each event immediately, in the order it occurs.
     explicit GestureEngine(EventHandler handler) : emit_(std::move(handler)) {}
 
-    bool armed() const { return armed_; }
+    bool armed() const { return state_ != State::disarmed; }
 
     void observe(const std::vector<Hand>& hands, float aspect, std::int64_t timestamp_ms) {
         if (last_observation_ms_ >= 0 && (timestamp_ms <= last_observation_ms_ ||
@@ -85,38 +87,34 @@ public:
             return;
         }
 
-        if (!armed_) {
-            update_activation(pose, timestamp_ms);
-            return;
-        }
         // A turn takes priority over both free movement and dragging.
-        if (handle_turn(pose, timestamp_ms)) {
+        if (armed() && handle_turn(pose, timestamp_ms)) {
             return;
         }
-        if (grabbing_) {
-            update_grab(pose, timestamp_ms);
-        } else {
-            update_pointer(pose, timestamp_ms);
+
+        switch (state_) {
+        case State::disarmed: update_activation(pose, timestamp_ms); break;
+        case State::pointer: update_pointer(pose, timestamp_ms); break;
+        case State::grabbing: update_grab(pose, timestamp_ms); break;
         }
     }
 
     void tick(std::int64_t timestamp_ms) {
         if (last_observation_ms_ >= 0 && timestamp_ms - last_observation_ms_ > tracking_timeout_ms &&
-            (has_previous_hand_ || armed_)) {
+            (has_previous_hand_ || armed())) {
             cancel(timestamp_ms);
         }
     }
 
     void cancel(std::int64_t timestamp_ms) {
-        if (grabbing_) {
+        if (state_ == State::grabbing) {
             emit_(grab_event(Phase::cancel, timestamp_ms, last_pose_));
         }
-        if (armed_) {
+        if (armed()) {
             emit_(GestureEvent{Gesture::disarm, Phase::cancel, timestamp_ms});
         }
         has_previous_hand_ = false;
-        grabbing_ = false;
-        armed_ = false;
+        state_ = State::disarmed;
         release_started_ms_ = -1;
         grab_started_ms_ = -1;
         turn_started_ms_ = -1;
@@ -165,7 +163,7 @@ private:
 
         // The open palm sets the reference direction for either hand.
         palm_sign_ = std::copysign(1.0f, pose.normal_z);
-        armed_ = true;
+        state_ = State::pointer;
         activation_started_ms_ = -1;
         emit_(GestureEvent{Gesture::arm, Phase::end, timestamp_ms});
     }
@@ -176,11 +174,10 @@ private:
         const bool continuing_turn = turn_started_ms_ >= 0 && pose.holding;
         const bool turned = facing <= back_facing_threshold && (pose.fist || continuing_turn);
         if (held(turned, turn_started_ms_, timestamp_ms, turn_hold_ms)) {
-            if (grabbing_) {
+            if (state_ == State::grabbing) {
                 emit_(grab_event(Phase::cancel, timestamp_ms, last_pose_));
             }
-            armed_ = false;
-            grabbing_ = false;
+            state_ = State::disarmed;
             turn_started_ms_ = -1;
             release_started_ms_ = -1;
             grab_started_ms_ = -1;
@@ -199,7 +196,7 @@ private:
 
     void update_pointer(const Pose& pose, std::int64_t timestamp_ms) {
         if (held(pose.fist, grab_started_ms_, timestamp_ms, grab_hold_ms)) {
-            grabbing_ = true;
+            state_ = State::grabbing;
             grab_started_ms_ = -1;
             origin_x_ = pose.x;
             origin_y_ = pose.y;
@@ -213,7 +210,7 @@ private:
     void update_grab(const Pose& pose, std::int64_t timestamp_ms) {
         if (held(!pose.holding, release_started_ms_, timestamp_ms, release_hold_ms)) {
             emit_(grab_event(Phase::end, timestamp_ms, pose));
-            grabbing_ = false;
+            state_ = State::pointer;
             release_started_ms_ = -1;
         } else if (pose.holding) {
             last_pose_ = pose;
@@ -245,8 +242,7 @@ private:
     }
 
     EventHandler emit_;
-    bool armed_ = false;
-    bool grabbing_ = false;
+    State state_ = State::disarmed;
     bool has_previous_hand_ = false;
     std::int64_t last_observation_ms_ = -1;
     std::int64_t activation_started_ms_ = -1;

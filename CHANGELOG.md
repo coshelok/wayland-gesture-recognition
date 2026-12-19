@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.57 — Explicit gesture states
+
+- Replace the two control flags in `GestureEngine` with one `State` enum. The three cases in `observe()` match the gesture state diagram.
+- Check that releasing a grab keeps pointer control armed and that a gap of more than 200 ms cancels the grab before disarming.
+
 ## 0.0.56 — Gesture state diagram
 
 - Map the three gesture states to the flags and functions in `GestureEngine`. Explain how release, a brief turn and tracking loss affect an active grab.

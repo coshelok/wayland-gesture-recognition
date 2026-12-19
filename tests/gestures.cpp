@@ -100,8 +100,9 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     frame(open, 1409);
     require(events.back().phase == Phase::update, "wait for the full 60 ms before release");
     frame(open, 1410);
-    require(events.back().gesture == Gesture::grab && events.back().phase == Phase::end,
-            "opening hand releases");
+    require(engine.armed() && events.back().gesture == Gesture::grab &&
+                events.back().phase == Phase::end,
+            "opening the hand releases the grab and keeps pointer control armed");
     require(gesture_label(events.back()) == "GRAB END", "keep the release label");
     frame(open, 1450);
     require(events.back().gesture == Gesture::pointer, "pointer resumes after release");
@@ -157,6 +158,23 @@ void test_controls(Hand open, Hand fist, bool use_world_landmarks) {
     arm(4400);
     engine.observe({open, open}, 1, 4550);
     require(!engine.armed(), "ambiguous hands disarm");
+}
+
+void test_grab_timeout(const Hand& open, const Hand& fist) {
+    std::vector<GestureEvent> events;
+    GestureEngine engine([&events](const GestureEvent& event) { events.push_back(event); });
+    engine.observe({open}, 1, 0);
+    engine.observe({open}, 1, 100);
+    engine.observe({fist}, 1, 150);
+    engine.observe({fist}, 1, 250);
+    require(events.size() == 2 && gesture_label(events.back()) == "GRAB BEGIN", "start a grab");
+
+    engine.tick(450);
+    require(engine.armed() && events.size() == 2, "a 200 ms gap keeps the grab active");
+    engine.tick(451);
+    require(!engine.armed() && events.size() == 4 && gesture_label(events[2]) == "GRAB CANCEL" &&
+                gesture_label(events[3]) == "DISARMED (automatic)",
+            "a longer gap cancels the grab before disarming");
 }
 
 void test_hand_change(Hand open, Hand fist) {
@@ -229,6 +247,7 @@ int main() {
     const auto open = sample(0);
     const auto fist = sample(2);
     test_pose_geometry(open, fist);
+    test_grab_timeout(open, fist);
     test_hand_change(open, fist);
     test_controls(open, fist, false);
     test_controls(flipped(open), flipped(fist), true);

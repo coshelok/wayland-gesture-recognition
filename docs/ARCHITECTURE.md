@@ -63,7 +63,7 @@ Start with `main()` at the bottom of [src/main.cpp](../src/main.cpp). It selects
 
 The `CameraLoop` constructor gives `GestureEngine` one function to call for every event. The engine stores it as `emit_`. Whenever you see `emit_(...)` in [gestures.hpp](../include/wgr/gestures.hpp), follow the event to `CameraLoop::handle_gesture()` for desktop control and logging. The same function handles events from a new observation, a timeout (`tick()`) or a forced stop (`cancel()`).
 
-To follow a fist grab from detection to desktop movement, start inside `recognize_hands()`. The [gesture state diagram](GESTURES.md#gesture-states) maps each state to the flags and functions in `GestureEngine`.
+To follow a fist grab from detection to desktop movement, start inside `recognize_hands()`. The [gesture state diagram](GESTURES.md#gesture-states) shows when `GestureEngine` changes the value of `state_`.
 
 1. In [src/pose.cpp](../src/pose.cpp), `classify()` checks whether all four non-thumb fingers are curled in the current frame.
 2. In `gestures.hpp`, `GestureEngine::observe()` checks which hand is in view. Once control is armed, `handle_turn()` can pause or stop motion. Otherwise `update_pointer()` starts a grab after 100 ms of a closed fist, and `update_grab()` handles movement and release on subsequent frames.

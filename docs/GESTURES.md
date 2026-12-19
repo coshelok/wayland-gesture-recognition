@@ -35,13 +35,13 @@ stateDiagram-v2
     Grabbing --> Disarmed : Turn for 100 ms or lose tracking
 ```
 
-In [`GestureEngine::observe()`](../include/wgr/gestures.hpp), two flags tell you which state the engine is in. Both **Pointer** and **Grabbing** keep control armed.
+[`GestureEngine`](../include/wgr/gestures.hpp) stores the current state in `state_`. The `switch` in `observe()` selects one function for each state. Both `State::pointer` and `State::grabbing` keep control armed, so `armed()` returns `true` in either state.
 
-| State | `armed_` | `grabbing_` | Function to read |
-|---|---|---|---|
-| Disarmed | `false` | `false` | `update_activation()` waits for an open palm. |
-| Pointer | `true` | `false` | `update_pointer()` sends a pointer update or starts a grab. |
-| Grabbing | `true` | `true` | `update_grab()` updates the grab or releases it. |
+| Value of `state_` | Function to read |
+|---|---|
+| `State::disarmed` | `update_activation()` waits for an open palm. |
+| `State::pointer` | `update_pointer()` sends a pointer update or starts a grab. |
+| `State::grabbing` | `update_grab()` updates the grab or releases it. |
 
 While armed, `observe()` checks `handle_turn()` before updating the pointer or grab. A sideways fist pauses motion immediately. Hold the back of your fist toward the camera for 100 ms to disarm. Turn it back sooner to resume the same grab.
 
