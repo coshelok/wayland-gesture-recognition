@@ -168,10 +168,14 @@ private:
             return;
         }
         last_sample_ms_ = timestamp_ms;
-        const float distance = std::hypot(x - filtered_x_, y - filtered_y_);
-        const float smoothing_factor = smooth_ ? motion_alpha(distance, elapsed_ms / 1000.0f) : 1.0f;
-        filtered_x_ += smoothing_factor * (x - filtered_x_);
-        filtered_y_ += smoothing_factor * (y - filtered_y_);
+        float weight = 1.0f;
+        if (smooth_) {
+            const float distance = std::hypot(x - filtered_x_, y - filtered_y_);
+            const float elapsed_seconds = elapsed_ms / 1000.0f;
+            weight = motion_alpha(distance, elapsed_seconds);
+        }
+        filtered_x_ = smooth_coordinate(filtered_x_, x, weight);
+        filtered_y_ = smooth_coordinate(filtered_y_, y, weight);
     }
 
     static int drag_step(float offset, int applied) {

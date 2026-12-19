@@ -19,6 +19,12 @@ wgr::Hand hand(float x, const char* handedness = "Left") {
     return sample_hand;
 }
 
+void test_smoothing_weight() {
+    require(wgr::smooth_coordinate(10, 30, 0.25f) == 15, "move a quarter of the distance");
+    require(wgr::smooth_coordinate(30, 10, 0.25f) == 25, "smooth decreasing coordinates too");
+    require(wgr::smooth_coordinate(10, 30, 1.0f) == 30, "full weight follows the measurement");
+}
+
 void test_uncertain_handedness() {
     wgr::LandmarkFilter filter;
     std::vector<wgr::Hand> hands{hand(0.20f, "Left")};
@@ -91,6 +97,7 @@ void test_equal_distance() {
 }
 
 int main() {
+    test_smoothing_weight();
     test_uncertain_handedness();
     test_nearby_hands();
     test_new_hand();

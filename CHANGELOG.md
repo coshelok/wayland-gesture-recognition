@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.68 — Coordinate smoothing
+
+- Use the same smoothing calculation for preview landmarks, cursor positions and window offsets. Keep the measurement history separate for each use.
+
 ## 0.0.67 — Hyprland command replies
 
 - Separate reply parsing from command selection. Test which errors allow a retry with the legacy syntax and which errors stop the command.

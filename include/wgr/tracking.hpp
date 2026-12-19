@@ -42,9 +42,15 @@ inline float motion_alpha(float distance, float elapsed_seconds) {
     constexpr float base_cutoff_hz = 2.0f;
     constexpr float speed_gain = 12.0f;
     constexpr float two_pi = 6.2831853f;
-    // Faster motion increases the cutoff, reducing smoothing and lag.
-    const float cutoff = base_cutoff_hz + speed_gain * distance / elapsed_seconds;
-    return 1.0f - std::exp(-two_pi * cutoff * elapsed_seconds);
+    // Faster motion gives the new measurement more weight, reducing lag.
+    const float cutoff_hz = base_cutoff_hz + speed_gain * distance / elapsed_seconds;
+    const float previous_weight = std::exp(-two_pi * cutoff_hz * elapsed_seconds);
+    return 1.0f - previous_weight;
+}
+
+inline float smooth_coordinate(float previous, float measured, float weight) {
+    const float change = measured - previous;
+    return previous + weight * change;
 }
 
 // Smooth image landmarks for the preview. Keep world coordinates unchanged.
@@ -139,13 +145,12 @@ private:
 
     static void smooth_hand(Hand& current, const Hand& previous, float elapsed_seconds) {
         for (std::size_t i = 0; i < current.landmarks.size(); ++i) {
-            auto& point = current.landmarks[i];
-            const auto& previous_point = previous.landmarks[i];
-            const float smoothing_factor =
-                motion_alpha(distance(point, previous_point), elapsed_seconds);
-            point = {previous_point.x + smoothing_factor * (point.x - previous_point.x),
-                     previous_point.y + smoothing_factor * (point.y - previous_point.y),
-                     previous_point.z + smoothing_factor * (point.z - previous_point.z)};
+            Point3& point = current.landmarks[i];
+            const Point3& last = previous.landmarks[i];
+            const float weight = motion_alpha(distance(point, last), elapsed_seconds);
+            point.x = smooth_coordinate(last.x, point.x, weight);
+            point.y = smooth_coordinate(last.y, point.y, weight);
+            point.z = smooth_coordinate(last.z, point.z, weight);
         }
     }
 
