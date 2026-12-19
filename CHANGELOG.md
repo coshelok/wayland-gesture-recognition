@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.75 — Test registration
+
+- Share the CMake setup for the seven C++ test programs. Keep the existing executable names, test commands and IPC timeout.
+
 ## 0.0.74 — Hyprland coordinates
 
 - Let the coordinate parser handle whitespace for cursor positions, window positions and sizes. Keep rejecting extra text after the numbers.

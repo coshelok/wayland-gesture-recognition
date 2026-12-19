@@ -20,6 +20,5 @@ compile_commands.json
 
 /models/*.onnx
 
-/build-*/
 /third_party/mediapipe/
 /models/*.task
